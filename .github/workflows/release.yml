@@ -20,6 +20,7 @@ jobs:
               uses: actions/setup-dotnet@v4
               with:
                   dotnet-version: |
+                      6.0.x
                       8.0.x
                       10.0.x
 
@@ -34,6 +35,12 @@ jobs:
             - name: Restore dependencies
               run: dotnet restore AssetStudio.sln
 
+            - name: Build CLI (net6.0-windows)
+              run: dotnet build AssetStudio.CLI/AssetStudio.CLI.csproj -c Release -f net6.0-windows --no-restore
+
+            - name: Build GUI (net6.0-windows)
+              run: dotnet build AssetStudio.GUI/AssetStudio.GUI.csproj -c Release -f net6.0-windows --no-restore
+
             - name: Build CLI (net8.0-windows)
               run: dotnet build AssetStudio.CLI/AssetStudio.CLI.csproj -c Release -f net8.0-windows --no-restore
 
@@ -45,6 +52,18 @@ jobs:
 
             - name: Build GUI (net10.0-windows)
               run: dotnet build AssetStudio.GUI/AssetStudio.GUI.csproj -c Release -f net10.0-windows --no-restore
+
+            - name: Prepare .NET 6 Release Package
+              run: |
+                  mkdir release-net6
+                  Get-ChildItem "AssetStudio.GUI/bin/Release/net6.0-windows" -Recurse | Where-Object { $_.Extension -ne ".pdb" } | ForEach-Object {
+                    $dest = $_.FullName.Replace((Resolve-Path "AssetStudio.GUI/bin/Release/net6.0-windows").Path, (Resolve-Path "release-net6").Path)
+                    $destDir = Split-Path $dest -Parent
+                    if (!(Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }
+                    Copy-Item $_.FullName -Destination $dest -Force
+                  }
+                  Compress-Archive -Path "release-net6/*" -DestinationPath "AssetStudio-net6.0-win.zip"
+              shell: pwsh
 
             - name: Prepare .NET 8 Release Package
               run: |
@@ -74,6 +93,7 @@ jobs:
               uses: softprops/action-gh-release@v2
               with:
                   files: |
+                      AssetStudio-net6.0-win.zip
                       AssetStudio-net8.0-win.zip
                       AssetStudio-net10.0-win.zip
                   draft: false
@@ -83,7 +103,11 @@ jobs:
                       ## AssetStudio Release ${{ github.ref_name }}
 
                       ### What's Included
-                      Two packages available - choose based on your installed .NET Runtime:
+                      Three packages available - choose based on your installed .NET Runtime:
+
+                      **AssetStudio-net6.0-win.zip**
+                      - Requires [.NET 6 Runtime](https://dotnet.microsoft.com/download/dotnet/6.0) (Desktop Runtime)
+                      - Legacy compatibility build
 
                       **AssetStudio-net8.0-win.zip** (Recommended for most users)
                       - Requires [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (Desktop Runtime)
