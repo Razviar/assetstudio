@@ -93,7 +93,7 @@ and one with a short blob all decode as before).
 ## How it was checked
 
 * Build and tests: `dotnet build AssetStudio.sln -c Release` 0 errors, no new CS warning;
-  `dotnet test AssetStudio.Tests/AssetStudio.Tests.csproj -c Release` 536 passed.
+  `dotnet test AssetStudio.Tests/AssetStudio.Tests.csproj -c Release` 555 passed (with main merged in).
 * Renderer, against the type trees inside a 6000.0.58f2 game's bundles (2174 renderers: 2168 `MeshRenderer`, 6
   `SkinnedMeshRenderer`): before this branch the material count was wrong for all 2168 `MeshRenderer`s and the 6
   `SkinnedMeshRenderer`s did not load at all ("Unable to load object"); now the material count is right for 2174 of
@@ -106,7 +106,10 @@ and one with a short blob all decode as before).
   written to 41 `.shader` files (49 different shader names in 108 objects; the same name in several bundles is
   written once) and 8 errors, see below.
   Texture2D and Sprite from the 120 `cdn` bundles gave 693 PNG files and no error, each byte-identical to the same
-  export made with the code from before this branch.
+  export made with the code from before this branch. Texture2D, Sprite, MonoBehaviour, TextAsset and AudioClip from
+  the 408 `top` bundles: 32233 files from both main and this branch, the same contents in the same folders, and 0 errors
+  instead of main's 6 (the `SkinnedMeshRenderer`s). Unnamed objects are numbered in load order (`MonoBehaviour#N`), so
+  with 6 more objects loaded, some of those numbers move up by 6.
 * Not checked on real data: Switch textures. The sample games are all StandaloneWindows64, so the deswizzler is covered
   by the round-trip tests only.
 
