@@ -157,14 +157,93 @@ Checked on the 408 `top` bundles of the 6000.0.58f2 sample (108 Shader objects, 
   de-DE, uk-UA and en-US, and an `Int` property. 10 of them fail on main; the other two (the `m_SubPrograms` path,
   en-US) pass on both.
 
-Not written: the parameter entries and `m_CommonParameters`, that is the names of the constant buffers and their
-fields and the texture and buffer bindings. Nearly all DX11 code in the sample carries no reflection data (18 of the
-71803 constant buffers in the decompiled code have a name), so the code names its constant buffers `cb0`, `cb1`, ...
-and their fields by register. The GUI's preview converts on the UI
-thread, so previewing a shader with thousands of programs takes as long as exporting it.
+Not written by that branch: the parameter entries and `m_CommonParameters` (see "Shader parameters" below). The GUI's
+preview converts on the UI thread, so previewing a shader with thousands of programs takes as long as exporting it.
+
+## Shader parameters (`AssetStudio.Utility/ShaderConverter.cs`, branch `feat/shader-parameter-names`)
+
+Nearly all DX11 code in the sample carries no reflection data (18 of the 71803 constant buffers in the decompiled code
+have a name), so the decompiled code reads `cb0[81]` with nothing to say that it is `unity_MatrixVP`. Each sub program
+now lists its parameters before its code, in the style of Unity's old compiled-shader listing:
+
+```
+SubProgram "d3d11 " {
+Keywords { "DEBUG_OFF" ... }
+ConstBuffer "$Globals" 2112
+Vector 240 [_Time]
+Vector 336 [_WorldSpaceCameraPos] 3
+Matrix 1248 [unity_MatrixVP]
+Float 2096 [_GlobalTime]
+ConstBuffer "LightShadows" 528
+Matrix 0 [_MainLightWorldToShadow] [5]
+...
+BindCB "$Globals" 0
+BindCB "UnityPerDraw" 1
+SetTexture 0 [_MainTex] 2D 0
+"// hash: ...
+```
+
+Offsets are in bytes and a register is 16: `BindCB "$Globals" 0` and `Matrix 1248 [unity_MatrixVP]` make `cb0[78]` to
+`cb0[81]` that matrix. A constant buffer lists its parameters by offset, and the buffers come in the order of their
+registers. A vector of 2 or 3 components carries its count (`Vector 336 [...] 3`), an array its length (`[5]`), and a
+type other than float names the line (`Int`, `UIntVector`, `HalfMatrix`). A struct is written as
+`Struct 0 [unity_Builtins0Array] 128 [2]` (its offset, the size of one element and the count) with its members
+indented, at offsets inside one element. The other bindings are `SetBuffer`, `SetUAV` and `InlineSampler <register>
+<state>` (the sampler state as Unity stores it).
+
+* Where the parameters come from, on a player (2021.3.10 / 2022.1.13 and up): the parameter entry named by
+  `m_ParameterBlobIndices[tier][i]` (the one at the same place as `m_PlayerSubPrograms[tier][i]`), plus the
+  `SerializedProgram`'s `m_CommonParameters`, whose names are indices into the pass's `m_NameIndices`. How the two
+  combine was checked on all 28966 player sub programs of the sample before writing code (Python, against the
+  `dcl_constantbuffer`, `dcl_resource` and `dcl_sampler` declarations of each program's own DXBC):
+  * Every constant buffer of the common parameters is also a group of every entry, and the two never name the same
+    parameter (58740 buffers in both): the shared parameters are in the common list and the variant's own in the
+    entry, possibly none. The size is the larger of the two; the entry's is larger in 176 programs (the URP Lit
+    `$Globals`, 2128 against 2112), and in 139 of those the code declares the buffer larger than the common size.
+  * Each binding is in one list only: 58652 of the code's constant buffer slots are bound by the common parameters and
+    14551 by the entry; 734 textures by the common parameters and 45705 by the entry. Every slot, texture and sampler
+    the code declares is named, no declared buffer is larger than its named size, and nothing named is undeclared.
+  * Written as one list: the entry's, then the common entries it does not have by name.
+* Every parameter entry is read to its exact end; one that is not, or that has a binding of an unknown kind, is written
+  as a `// parameters N could not be read: ...` line before the code and logged once with `Logger.Warning`. The code
+  is written either way.
+* Before 2021.3.10 / 2022.1.13, a code entry keeps its parameters after its bind channels, without a version number of
+  their own (AssetRipper 1.0.14 `ShaderSubProgram.ReadParameters` reads them so). These are written for
+  `m_SubPrograms` too, merged with `m_CommonParameters` the same way. The layout follows the entry's version number:
+  structs from 2017.3 (201708220); a texture packs its dimension and sampler in one value before 2018.2 (with a second
+  value, multisampled, from 2017.3) and keeps them apart from 2018.2 (201802150). Anything after the bind channels that
+  does not read as parameters to the end of the entry is left out with a `Logger.Verbose` line, so the code export
+  cannot get worse. This path has hand-built tests only: no game with such blobs was at hand.
+* Unity 5.3 - 5.4 (`m_SubProgramBlob` and `m_Script` with `GpuProgramIndex`) is unchanged.
+* `StructParameter` keeps its name index, offset, array size and size, and `TextureParameter` its multisampled flag,
+  which the readers used to drop.
+* The code of an entry is decompiled once (`ShaderProgram` caches it), and the keyword and parameter lines are put
+  around it per sub program, so programs that share a code entry can list different parameters.
+
+Checked on the 408 `top` bundles of the 6000.0.58f2 sample, CLI `--types Shader`:
+
+* 49 files, 0 errors, 0 warnings, 230 `Program` blocks with 28434 sub programs, as before. 21 s; 112 MB against 88 MB
+  (`SecondDinner/UberFX` 87 MB against 68 MB).
+* With the 761801 parameter lines taken out, all 49 files are byte for byte the files from main (`5d5d683`).
+* Every constant buffer read in the decompiled code (1687601 components of `cbN[M].xyzw`) falls inside a parameter the
+  listing names, in the buffer bound to slot N, below its size. Every texture and sampler register the code declares is
+  named (the 5 `t0` that are not textures are StructuredBuffers, named by `SetBuffer 0 [unity_ParticleInstanceData]`).
+  The 488 sub programs without parameter lines read no buffer, texture or sampler.
+* By hand, `Card/Foreground`'s first vertex program: `cb1[0..3]` times the position is `unity_ObjectToWorld`, then
+  `cb0[78..81]` is `unity_MatrixVP`; `cb0[21].xyz` minus the world position is `_WorldSpaceCameraPos`; `cb3[7].y`
+  compared with 0.5 (`_COMMON_RARITY`) picks `cb3[4].z` (`_UV_Angle_Common_Rarity`) or `cb3[3].x` (`_UV_Angle`).
+* `ShaderConverterTests` (18 tests; 4 of the 12 updated to expect the listing): the entry merged with common
+  parameters (sizes, order, a name missing from the name table, a binding in both), every type, arrays, a struct,
+  textures (2D, Cube, multisampled, no sampler), a buffer, a UAV and an inline sampler, an entry with bytes left over
+  and one with an unknown binding kind, parameters after the code in a 2019.4 entry (GL uniforms outside any buffer)
+  and bytes there that are not parameters, and the 2017.1 and 2017.3 layouts.
 
 ## Not done, known limits
 
 * The 8 Shader errors and the missing `Program` sections described here before are fixed on branch
-  `fix/player-shader-programs`, see "Shader export" above. What is still not written: the parameter entries.
+  `fix/player-shader-programs`, see "Shader export" above. The parameter entries are written since branch
+  `feat/shader-parameter-names`, see "Shader parameters" above.
+* The bind channels of a program (`Bind "vertex" Vertex` in Unity's listing) are read past but not written.
+* `Hidden/Universal/HDRDebugView` writes to a UAV (`u1`) that neither its parameter entry nor its common parameters
+  name, so it has no `SetUAV` line.
 * UnityPy only deswizzles with more than one GOB per block; this port, like AssetStudioMod, also accepts 1.
