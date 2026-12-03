@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    The VERSION file at the repo root is the single place the version lives.
+    Every project below this folder reads it here, so the CLI (when asked for its version),
+    the GUI window title and the file properties of the DLLs all show the same number.
+    Do not set Version, AssemblyVersion or FileVersion in a .csproj.
+    Use plain X.Y.Z in VERSION: it also becomes the assembly version, which must be numeric.
+  -->
+  <PropertyGroup>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</Version>
+    <AssemblyVersion>$(Version)</AssemblyVersion>
+    <FileVersion>$(Version)</FileVersion>
+  </PropertyGroup>
+</Project>

@@ -2,9 +2,6 @@
   <PropertyGroup>
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
-    <Version>1.36.00</Version>
-    <AssemblyVersion>1.36.00</AssemblyVersion>
-    <FileVersion>1.36.00</FileVersion>
     <Copyright>Copyright © Perfare 2018-2022</Copyright>
     <DebugType>embedded</DebugType>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -13,6 +10,7 @@
     <PackageReference Include="Kyaru.Texture2DDecoder" Version="0.17.0" />
     <PackageReference Include="Kyaru.Texture2DDecoder.Windows" Version="0.1.0" />
     <PackageReference Include="Mono.Cecil" Version="0.11.5" />
+    <PackageReference Include="SixLabors.ImageSharp" Version="2.1.13" />
     <PackageReference Include="SixLabors.ImageSharp.Drawing" Version="1.0.0-beta15" />
     <PackageReference Include="Vortice.D3DCompiler" Version="3.4.3-beta" />
   </ItemGroup>

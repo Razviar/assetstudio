@@ -5,9 +5,6 @@
     <LangVersion>latest</LangVersion>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Resources\as.ico</ApplicationIcon>
-    <Version>1.36.00</Version>
-    <AssemblyVersion>1.36.00</AssemblyVersion>
-    <FileVersion>1.36.00</FileVersion>
     <Copyright>Copyright © Razmoth 2022; Copyright © Perfare 2018-2022</Copyright>
     <DebugType>embedded</DebugType>
   </PropertyGroup>

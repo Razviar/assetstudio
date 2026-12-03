@@ -17,6 +17,16 @@ namespace AssetStudio.GUI
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+
+            // Settings are stored per app version: after an update, carry over the
+            // options from the last version that was run instead of starting from defaults
+            if (Properties.Settings.Default.upgradeRequired)
+            {
+                Properties.Settings.Default.Upgrade();
+                Properties.Settings.Default.upgradeRequired = false;
+                Properties.Settings.Default.Save();
+            }
+
             Application.Run(new MainForm());
         }
     }
