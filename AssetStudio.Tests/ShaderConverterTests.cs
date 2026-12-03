@@ -91,6 +91,19 @@ namespace AssetStudio.Tests
                 return this;
             }
 
+            // A parameter group: a constant buffer (or, first, the parameters outside any) with its parameters.
+            // Its structs (a count from 2017.3 on) follow the parameters.
+            public BlobWriter Group(string name, int size, int parameterCount) => String(name).Int(size).Int(parameterCount);
+
+            public BlobWriter Param(string name, int type, int rows, int columns, bool isMatrix, int arraySize, int offset)
+            {
+                return String(name).Int(type).Int(rows).Int(columns).Int(isMatrix ? 1 : 0).Int(arraySize).Int(offset);
+            }
+
+            // One of the bindings after the groups: kind 0 a texture (plus its dimension value from 2017.3), 1 a
+            // constant buffer, 2 a buffer, 3 a UAV, 4 an inline sampler.
+            public BlobWriter Binding(string name, int kind, int index, int extra) => String(name).Int(kind).Int(index).Int(extra);
+
             public BlobWriter Align()
             {
                 while (stream.Length % 4 != 0)
@@ -133,6 +146,14 @@ namespace AssetStudio.Tests
                 .ToArray();
         }
 
+        // ParameterEntry() as it is written before the code.
+        private const string ParameterListing =
+            "ConstBuffer \"$Globals\" 32\n" +
+            "Vector 0 [_Color]\n" +
+            "Float 16 [_Cutoff]\n" +
+            "BindCB \"$Globals\" 0\n" +
+            "SetTexture 0 [_MainTex] 2D 0\n";
+
         // The blob of one platform: the entry table (offset, length, segment) at the start of segment 0, then the
         // entries of each segment. Returns the segments uncompressed.
         private static byte[][] Segments(params (byte[] data, int segment)[] entries)
@@ -165,6 +186,19 @@ namespace AssetStudio.Tests
                 segments[s] = bytes.ToArray();
             }
             return segments;
+        }
+
+        // The blob of a Unity before 2019.3: one segment, and an entry table of (offset, length) only.
+        private static byte[][] OldSegments(params byte[][] entries)
+        {
+            var table = new BlobWriter().Int(entries.Length);
+            var position = 4 + entries.Length * 8;
+            foreach (var data in entries)
+            {
+                table.Int(position).Int(data.Length);
+                position += data.Length;
+            }
+            return new[] { table.ToArray().Concat(entries.SelectMany(x => x)).ToArray() };
         }
 
         // An LZ4 block made of one literal run, which every LZ4 decoder reads back as the input.
@@ -286,12 +320,12 @@ namespace AssetStudio.Tests
 
             var text = shader.Convert();
 
-            var vertex = Section(text, "Program \"vp\" {\nSubProgram \"gles3 \" {\nKeywords { \"FOG_LINEAR\" }\n\"// hash: ");
+            var vertex = Section(text, "Program \"vp\" {\nSubProgram \"gles3 \" {\nKeywords { \"FOG_LINEAR\" }\n" + ParameterListing + "\"// hash: ");
             Assert.Contains("void vert() {}\"\n}\n}\n", vertex);
-            var fragment = Section(text, "Program \"fp\" {\nSubProgram \"gles3 \" {\n\"// hash: ");
-            Assert.Contains("void frag() {}\"\n}\nSubProgram \"gles3 \" {\nKeywords { \"FOG_LINEAR\" \"_ALPHATEST_ON\" }\n", fragment);
+            var fragment = Section(text, "Program \"fp\" {\nSubProgram \"gles3 \" {\n" + ParameterListing + "\"// hash: ");
+            Assert.Contains("void frag() {}\"\n}\nSubProgram \"gles3 \" {\nKeywords { \"FOG_LINEAR\" \"_ALPHATEST_ON\" }\n" + ParameterListing + "\"// hash: ", fragment);
             Assert.Contains("void frag2() {}\"\n}\n}\n", fragment);
-            Assert.DoesNotContain("$Globals", text);
+            Assert.Equal(3, text.Split("ConstBuffer").Length - 1);
             Assert.DoesNotContain("hw_tier", text);
             Assert.DoesNotContain("could not be read", text);
         }
@@ -310,8 +344,8 @@ namespace AssetStudio.Tests
 
             var text = shader.Convert();
 
-            Assert.Contains("SubProgram \"gles3 hw_tier00 \" {\n\"// hash: ", text);
-            Assert.Contains("SubProgram \"gles3 hw_tier02 \" {\n\"// hash: ", text);
+            Assert.Contains("SubProgram \"gles3 hw_tier00 \" {\n" + ParameterListing + "\"// hash: ", text);
+            Assert.Contains("SubProgram \"gles3 hw_tier02 \" {\n" + ParameterListing + "\"// hash: ", text);
             Assert.True(text.IndexOf("tier0\"", StringComparison.Ordinal) < text.IndexOf("tier2\"", StringComparison.Ordinal));
             Assert.DoesNotContain("Program \"fp\"", text);
         }
@@ -350,7 +384,7 @@ namespace AssetStudio.Tests
 
             var text = shader.Convert();
 
-            Assert.Contains("SubProgram \"glcore \" {\n\"// hash: ", text);
+            Assert.Contains("SubProgram \"glcore \" {\n" + ParameterListing + "\"// hash: ", text);
             Assert.Contains("glcore code\"", Section(text, "SubProgram \"glcore \""));
             Assert.Contains("gles code\"", Section(text, "SubProgram \"gles3 \""));
         }
@@ -361,18 +395,18 @@ namespace AssetStudio.Tests
             // A platform number this converter has no program types for (here a value past PS5NGGC) used to throw
             // NotSupportedException from the platform lookup and fail the whole shader.
             var unknown = (ShaderCompilerPlatform)99;
-            var segments = Segments((CodeEntry(ShaderGpuProgramType.GLES3, "gles code"), 0), (CodeEntry(ShaderGpuProgramType.GLES3, "player code"), 0));
+            var segments = Segments((CodeEntry(ShaderGpuProgramType.GLES3, "gles code"), 0), (CodeEntry(ShaderGpuProgramType.GLES3, "player code"), 0), (ParameterEntry(), 0));
             var editorProgram = Make<SerializedProgram>();
             var editorSubProgram = Make<SerializedSubProgram>();
             editorSubProgram.m_GpuProgramType = ShaderGpuProgramType.GLES3;
             editorProgram.m_SubPrograms.Add(editorSubProgram);
-            var pass = Pass(editorProgram, PlayerProgram(1, (0, 1, 0, ShaderGpuProgramType.GLES3)));
+            var pass = Pass(editorProgram, PlayerProgram(1, (0, 1, 2, ShaderGpuProgramType.GLES3)));
             var shader = MakeShader(Unity6, new[] { unknown, ShaderCompilerPlatform.GLES3Plus }, new[] { segments, segments }, ParsedForm("Test/Unknown", pass));
 
             var text = shader.Convert();
 
             Assert.Contains("gles code\"", Section(text, "Program \"vp\" {\nSubProgram \"gles3 \" {\n\"// hash: "));
-            Assert.Contains("player code\"", Section(text, "Program \"fp\" {\nSubProgram \"gles3 \" {\n\"// hash: "));
+            Assert.Contains("player code\"", Section(text, "Program \"fp\" {\nSubProgram \"gles3 \" {\n" + ParameterListing + "\"// hash: "));
         }
 
         [Fact]
@@ -417,6 +451,323 @@ namespace AssetStudio.Tests
 
             Assert.Contains("could not be read: program code length 100 does not fit the 4 bytes left in the entry", text);
             Assert.DoesNotContain("next entry", text);
+        }
+
+        // --- parameters: written before the code in Unity's compiled-shader listing style ---------------------
+
+        private static VectorParameter Vector(int nameIndex, int offset, sbyte dim)
+        {
+            var parameter = Make<VectorParameter>();
+            parameter.m_NameIndex = nameIndex;
+            parameter.m_Index = offset;
+            parameter.m_Dim = dim;
+            return parameter;
+        }
+
+        private static MatrixParameter Matrix(int nameIndex, int offset)
+        {
+            var parameter = Make<MatrixParameter>();
+            parameter.m_NameIndex = nameIndex;
+            parameter.m_Index = offset;
+            parameter.m_RowCount = 4;
+            return parameter;
+        }
+
+        private static BufferBinding Bind(int nameIndex, int index)
+        {
+            var binding = Make<BufferBinding>();
+            binding.m_NameIndex = nameIndex;
+            binding.m_Index = index;
+            return binding;
+        }
+
+        [Fact]
+        public void PlayerParametersAreWrittenWithTheCommonParametersOfTheirProgram()
+        {
+            // As a Unity 6000.0.58f2 player keeps them: m_CommonParameters names what every variant of the program
+            // shares, by index into the pass's name table; the variant's entry adds its own parameters and bindings.
+            // A constant buffer in both is listed in both, with the variant's parameters in the entry and a size that
+            // may be larger than the common one.
+            var entry = new BlobWriter()
+                .Int(Unity2021_2Version)
+                .Int(3)
+                .Group("", 0, 0).Int(0)
+                .Group("UnityPerDraw", 720, 2)
+                    .Param("unity_WorldToObject", 0, 4, 4, true, 0, 64)
+                    .Param("unity_ObjectToWorld", 0, 4, 4, true, 0, 0)
+                    .Int(0)
+                .Group("$Globals", 2128, 1)
+                    .Param("_VariantOnly", 0, 1, 4, false, 0, 2112)
+                    .Int(0)
+                .Int(1)
+                .Binding("UnityPerDraw", 1, 1, 0)
+                .ToArray();
+            var segments = Segments(
+                (CodeEntry(ShaderGpuProgramType.GLES3, "vertex code"), 0),
+                (entry, 0),
+                (CodeEntry(ShaderGpuProgramType.GLES3, "fragment code"), 0));
+
+            var common = Make<SerializedProgramParameters>();
+            var globals = Make<ConstantBuffer>();
+            globals.m_NameIndex = 0;
+            globals.m_Size = 2112;
+            globals.m_MatrixParams.Add(Matrix(3, 1248));
+            globals.m_VectorParams.Add(Vector(4, 336, 3));
+            globals.m_VectorParams.Add(Vector(5, 240, 4));
+            globals.m_VectorParams.Add(Vector(9, 2096, 1)); // not in the name table
+            common.m_ConstantBuffers.Add(globals);
+            common.m_ConstantBufferBindings.Add(Bind(0, 0));
+            common.m_ConstantBufferBindings.Add(Bind(1, 1)); // also in the entry: written once
+            var texture = Make<TextureParameter>();
+            texture.m_NameIndex = 6;
+            texture.m_Dim = 2;
+            common.m_TextureParams.Add(texture);
+
+            var vertex = PlayerProgram(4, (3, 0, 1, ShaderGpuProgramType.GLES3));
+            vertex.m_CommonParameters = common;
+            var pass = Pass(vertex, PlayerProgram(4, (3, 2, 1, ShaderGpuProgramType.GLES3)));
+            foreach (var (name, index) in new[] { ("$Globals", 0), ("UnityPerDraw", 1), ("unity_MatrixVP", 3), ("_WorldSpaceCameraPos", 4), ("_Time", 5), ("_MainTex", 6) })
+            {
+                pass.m_NameIndices.Add(new KeyValuePair<string, int>(name, index));
+            }
+            var shader = MakeShader(Unity6, new[] { ShaderCompilerPlatform.GLES3Plus }, new[] { segments }, ParsedForm("Test/Common", pass));
+
+            var text = shader.Convert();
+
+            Assert.Contains(
+                "Program \"vp\" {\nSubProgram \"gles3 \" {\n" +
+                "ConstBuffer \"$Globals\" 2128\n" +
+                "Vector 240 [_Time]\n" +
+                "Vector 336 [_WorldSpaceCameraPos] 3\n" +
+                "Matrix 1248 [unity_MatrixVP]\n" +
+                "Float 2096 [#9]\n" +
+                "Vector 2112 [_VariantOnly]\n" +
+                "ConstBuffer \"UnityPerDraw\" 720\n" +
+                "Matrix 0 [unity_ObjectToWorld]\n" +
+                "Matrix 64 [unity_WorldToObject]\n" +
+                "BindCB \"$Globals\" 0\n" +
+                "BindCB \"UnityPerDraw\" 1\n" +
+                "SetTexture 0 [_MainTex] 2D 0\n" +
+                "\"// hash: ", text);
+            // The fragment program shares the entry but not the vertex program's common parameters. A constant
+            // buffer without a binding comes after the bound ones.
+            Assert.Contains(
+                "Program \"fp\" {\nSubProgram \"gles3 \" {\n" +
+                "ConstBuffer \"UnityPerDraw\" 720\n" +
+                "Matrix 0 [unity_ObjectToWorld]\n" +
+                "Matrix 64 [unity_WorldToObject]\n" +
+                "ConstBuffer \"$Globals\" 2128\n" +
+                "Vector 2112 [_VariantOnly]\n" +
+                "BindCB \"UnityPerDraw\" 1\n" +
+                "\"// hash: ", text);
+        }
+
+        [Fact]
+        public void ParameterTypesArraysStructsAndBindingsAreWritten()
+        {
+            var entry = new BlobWriter()
+                .Int(Unity2021_2Version)
+                .Int(3)
+                .Group("", 0, 0).Int(0)
+                .Group("Shapes", 400, 8)
+                    .Param("_Shadows", 0, 4, 4, true, 4, 112)
+                    .Param("_Mode", 1, 1, 1, false, 0, 0)
+                    .Param("_Cutoff", 0, 1, 1, false, 0, 4)
+                    .Param("_Flag", 2, 1, 1, false, 0, 8)
+                    .Param("_Scroll", 0, 1, 2, false, 0, 16)
+                    .Param("_Ids", 5, 1, 4, false, 0, 32)
+                    .Param("_Tint", 3, 1, 3, false, 0, 48)
+                    .Param("_Rotation", 0, 3, 3, true, 0, 64)
+                    .Int(0)
+                .Group("UnityInstancing_PerDraw0", 256, 0)
+                    .Int(1)
+                    .String("unity_Builtins0Array").Int(0).Int(2).Int(128) // offset, array size, size of one
+                    .Int(2)
+                    .Param("unity_WorldToObjectArray", 0, 4, 4, true, 0, 64)
+                    .Param("unity_ObjectToWorldArray", 0, 4, 4, true, 0, 0)
+                .Int(8)
+                .Binding("UnityInstancing_PerDraw0", 1, 1, 0)
+                .Binding("Shapes", 1, 0, 0)
+                .Binding("_ShadowMap", 0, 1, -1).Int(4) // (dimension << 1) | multisampled: 2D
+                .Binding("_Sky", 0, 0, 0).Int(8) // Cube
+                .Binding("_Depth", 0, 2, -1).Int(5) // 2D, multisampled
+                .Binding("unity_ParticleInstanceData", 2, 3, 0)
+                .Binding("_Output", 3, 1, 1)
+                .Binding("", 4, 1, 341)
+                .ToArray();
+            var segments = Segments((CodeEntry(ShaderGpuProgramType.GLES3, "code"), 0), (entry, 0));
+            var pass = Pass(PlayerProgram(1, (0, 0, 1, ShaderGpuProgramType.GLES3)), PlayerProgram(1));
+            var shader = MakeShader(Unity6, new[] { ShaderCompilerPlatform.GLES3Plus }, new[] { segments }, ParsedForm("Test/Listing", pass));
+
+            var text = shader.Convert();
+
+            Assert.Contains(
+                "SubProgram \"gles3 \" {\n" +
+                "ConstBuffer \"Shapes\" 400\n" +
+                "Int 0 [_Mode]\n" +
+                "Float 4 [_Cutoff]\n" +
+                "Bool 8 [_Flag]\n" +
+                "Vector 16 [_Scroll] 2\n" +
+                "UIntVector 32 [_Ids]\n" +
+                "HalfVector 48 [_Tint] 3\n" +
+                "Matrix 64 [_Rotation] 3x3\n" +
+                "Matrix 112 [_Shadows] [4]\n" +
+                "ConstBuffer \"UnityInstancing_PerDraw0\" 256\n" +
+                "Struct 0 [unity_Builtins0Array] 128 [2]\n" +
+                " Matrix 0 [unity_ObjectToWorldArray]\n" +
+                " Matrix 64 [unity_WorldToObjectArray]\n" +
+                "BindCB \"Shapes\" 0\n" +
+                "BindCB \"UnityInstancing_PerDraw0\" 1\n" +
+                "SetBuffer 3 [unity_ParticleInstanceData]\n" +
+                "SetUAV 1 [_Output] 1\n" +
+                "SetTexture 0 [_Sky] Cube 0\n" +
+                "SetTexture 1 [_ShadowMap] 2D -1\n" +
+                "SetTexture 2 [_Depth] 2DMS -1\n" +
+                "InlineSampler 1 341\n" +
+                "\"// hash: ", text);
+        }
+
+        [Fact]
+        public void AParameterEntryThatIsNotReadToItsEndIsReportedAndTheCodeIsStillWritten()
+        {
+            var tooLong = ParameterEntry().Concat(new byte[4]).ToArray();
+            var unknownKind = new BlobWriter()
+                .Int(Unity2021_2Version)
+                .Int(1).Group("", 0, 0).Int(0)
+                .Int(1).Binding("_Thing", 9, 0, 0)
+                .ToArray();
+            var segments = Segments(
+                (CodeEntry(ShaderGpuProgramType.GLES3, "vertex code"), 0),
+                (tooLong, 0),
+                (CodeEntry(ShaderGpuProgramType.GLES3, "fragment code"), 0),
+                (unknownKind, 0));
+            var pass = Pass(PlayerProgram(1, (0, 0, 1, ShaderGpuProgramType.GLES3)), PlayerProgram(1, (0, 2, 3, ShaderGpuProgramType.GLES3)));
+            var shader = MakeShader(Unity6, new[] { ShaderCompilerPlatform.GLES3Plus }, new[] { segments }, ParsedForm("Test/BadParameters", pass));
+
+            var text = shader.Convert();
+
+            Assert.Contains("SubProgram \"gles3 \" {\n// parameters 1 could not be read: the parameters end 4 bytes before the end of entry 1\n\"// hash: ", text);
+            Assert.Contains("vertex code\"", text);
+            Assert.Contains("SubProgram \"gles3 \" {\n// parameters 3 could not be read: binding \"_Thing\" has an unknown kind 9\n\"// hash: ", text);
+            Assert.Contains("fragment code\"", text);
+            Assert.DoesNotContain("ConstBuffer", text);
+        }
+
+        private static SerializedProgram EditorProgram(params uint[] blobIndices)
+        {
+            var program = Make<SerializedProgram>();
+            foreach (var blobIndex in blobIndices)
+            {
+                var subProgram = Make<SerializedSubProgram>();
+                subProgram.m_BlobIndex = blobIndex;
+                subProgram.m_GpuProgramType = ShaderGpuProgramType.GLES3;
+                program.m_SubPrograms.Add(subProgram);
+            }
+            return program;
+        }
+
+        [Fact]
+        public void OlderCodeEntriesHaveTheirParametersAfterTheCode()
+        {
+            // Before 2021.3.10 / 2022.1.13 a code entry holds the program's parameters after its bind channels,
+            // without a version number of their own. GL keeps its uniforms in the first group, outside any buffer.
+            var withParameters = new BlobWriter()
+                .Int(Unity2019Version).Int((int)ShaderGpuProgramType.GLES3)
+                .Int(0).Int(0).Int(0).Int(0)
+                .Strings("SHADOWS_ON")
+                .Strings() // local keywords
+                .Bytes(Encoding.UTF8.GetBytes("gl code"))
+                .Int(0x7) // source map
+                .Int(2).Int(0).Int(0).Int(3).Int(1) // bind channels (source, target)
+                .Int(1)
+                .Group("", 0, 2)
+                    .Param("unity_MatrixVP", 0, 4, 4, true, 0, 1)
+                    .Param("_Color", 0, 1, 4, false, 0, 0)
+                    .Int(0)
+                .Int(1).Binding("_MainTex", 0, 0, 0).Int(4)
+                .ToArray();
+            // What follows the bind channels here is not a parameter list: it is left out, and nothing is reported.
+            var withOtherBytes = new BlobWriter()
+                .Int(Unity2019Version).Int((int)ShaderGpuProgramType.GLES3)
+                .Int(0).Int(0).Int(0).Int(0)
+                .Strings("FOG")
+                .Strings()
+                .Bytes(Encoding.UTF8.GetBytes("other code"))
+                .Int(0).Int(0)
+                .Int(0x41414141)
+                .ToArray();
+            var segments = Segments((withParameters, 0), (withOtherBytes, 0));
+            var pass = Pass(EditorProgram(0), EditorProgram(1));
+            var shader = MakeShader(new[] { 2019, 4, 40, 1 }, new[] { ShaderCompilerPlatform.GLES3Plus }, new[] { segments }, ParsedForm("Test/Combined", pass));
+
+            var text = shader.Convert();
+
+            Assert.Contains(
+                "SubProgram \"gles3 \" {\nKeywords { \"SHADOWS_ON\" }\n" +
+                "Vector 0 [_Color]\n" +
+                "Matrix 1 [unity_MatrixVP]\n" +
+                "SetTexture 0 [_MainTex] 2D 0\n" +
+                "\"// hash: ", text);
+            Assert.Contains("gl code\"", text);
+            Assert.Contains("SubProgram \"gles3 \" {\nKeywords { \"FOG\" }\n\"// hash: ", text);
+            Assert.Contains("other code\"", text);
+            Assert.DoesNotContain("could not be read", text);
+        }
+
+        [Theory]
+        [InlineData(2017, 1, 201609010)] // 5.6 - 2017.2: no structs; a texture packs its dimension and sampler in one value
+        [InlineData(2017, 4, 201708220)] // 2017.3 - 2018.1: structs, and one more value per texture (multisampled)
+        public void OlderParameterLayoutsAreReadByTheVersionOfTheirEntry(int year, int minor, int programVersion)
+        {
+            var hasStructs = programVersion >= 201708220;
+            var entry = new BlobWriter()
+                .Int(programVersion).Int((int)ShaderGpuProgramType.GLES3)
+                .Int(0).Int(0).Int(0).Int(0)
+                .Strings()
+                .Bytes(Encoding.UTF8.GetBytes("old code"))
+                .Int(0).Int(0)
+                .Int(2)
+                .Group("", 0, 0);
+            if (hasStructs)
+            {
+                entry.Int(0);
+            }
+            entry.Group("$Globals", 16, 1).Param("_Color", 0, 1, 4, false, 0, 0);
+            if (hasStructs)
+            {
+                entry.Int(0);
+            }
+            entry.Int(4).Binding("_MainTex", 0, 0, 2 | (1 << 8)); // 2D, sampler 1
+            if (hasStructs)
+            {
+                entry.Int(0);
+            }
+            entry.Binding("_Sky", 0, 1, unchecked((int)0xffffff00) | 4); // Cube, no sampler
+            if (hasStructs)
+            {
+                entry.Int(0);
+            }
+            entry.Binding("_Depth", 0, 2, unchecked((int)0xffffff00) | 2); // 2D, no sampler, multisampled from 2017.3
+            if (hasStructs)
+            {
+                entry.Int(1);
+            }
+            entry.Binding("$Globals", 1, 0, 0);
+            var pass = Pass(EditorProgram(0), Make<SerializedProgram>());
+            var shader = MakeShader(new[] { year, minor, 0, 1 }, new[] { ShaderCompilerPlatform.GLES3Plus }, new[] { OldSegments(entry.ToArray()) }, ParsedForm("Test/Old", pass));
+
+            var text = shader.Convert();
+
+            Assert.Contains(
+                "SubProgram \"gles3 \" {\n" +
+                "ConstBuffer \"$Globals\" 16\n" +
+                "Vector 0 [_Color]\n" +
+                "BindCB \"$Globals\" 0\n" +
+                "SetTexture 0 [_MainTex] 2D 1\n" +
+                "SetTexture 1 [_Sky] Cube -1\n" +
+                $"SetTexture 2 [_Depth] {(hasStructs ? "2DMS" : "2D")} -1\n" +
+                "\"// hash: ", text);
+            Assert.Contains("old code\"", text);
         }
 
         // --- editor sub programs (m_SubPrograms), the path older players and editor builds take ---------------

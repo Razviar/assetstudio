@@ -18,15 +18,19 @@ namespace AssetStudio
 
     public class StructParameter
     {
+        public int m_NameIndex;
+        public int m_Index;
+        public int m_ArraySize;
+        public int m_StructSize;
         public List<MatrixParameter> m_MatrixParams;
         public List<VectorParameter> m_VectorParams;
 
         public StructParameter(EndianBinaryReader reader)
         {
-            var m_NameIndex = reader.ReadInt32();
-            var m_Index = reader.ReadInt32();
-            var m_ArraySize = reader.ReadInt32();
-            var m_StructSize = reader.ReadInt32();
+            m_NameIndex = reader.ReadInt32();
+            m_Index = reader.ReadInt32();
+            m_ArraySize = reader.ReadInt32();
+            m_StructSize = reader.ReadInt32();
 
             int numVectorParams = reader.ReadInt32();
             m_VectorParams = new List<VectorParameter>();
@@ -374,6 +378,7 @@ namespace AssetStudio
         public int m_NameIndex;
         public int m_Index;
         public int m_SamplerIndex;
+        public bool m_MultiSampled;
         public sbyte m_Dim;
 
         public TextureParameter(ObjectReader reader)
@@ -385,7 +390,7 @@ namespace AssetStudio
             m_SamplerIndex = reader.ReadInt32();
             if (version[0] > 2017 || (version[0] == 2017 && version[1] >= 3)) //2017.3 and up
             {
-                var m_MultiSampled = reader.ReadBoolean();
+                m_MultiSampled = reader.ReadBoolean();
             }
             m_Dim = reader.ReadSByte();
             reader.AlignStream();
