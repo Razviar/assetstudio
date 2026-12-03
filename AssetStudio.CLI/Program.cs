@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -11,7 +12,14 @@ namespace AssetStudio.CLI
 {
     public class Program
     {
-        public static void Main(string[] args) => CommandLine.Init(args);
+        public static void Main(string[] args)
+        {
+            // Exports run on thread-pool threads: write numbers the same way on every machine
+            // and every thread (the GUI does the same)
+            CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
+            CultureInfo.CurrentCulture = new CultureInfo("en-US");
+            CommandLine.Init(args);
+        }
 
         public static void Run(Options o)
         {
@@ -140,7 +148,7 @@ namespace AssetStudio.CLI
                 }
 
                 Logger.Info("Scanning for files...");
-                var files = o.Input.Attributes.HasFlag(FileAttributes.Directory) ? Directory.GetFiles(o.Input.FullName, "*.*", SearchOption.AllDirectories).OrderBy(x => x.Length).ToArray() : new string[] { o.Input.FullName };
+                var files = o.Input.Attributes.HasFlag(FileAttributes.Directory) ? AssetsManager.ListFilesToLoad(o.Input.FullName).OrderBy(x => x.Length).ToArray() : new string[] { o.Input.FullName };
                 Logger.Info($"Found {files.Length} files");
 
                 if (o.MapOp.HasFlag(MapOpType.CABMap))

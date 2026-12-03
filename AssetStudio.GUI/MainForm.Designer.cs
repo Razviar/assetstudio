@@ -939,6 +939,7 @@ namespace AssetStudio.GUI
             assetListView.VirtualMode = true;
             assetListView.ColumnClick += assetListView_ColumnClick;
             assetListView.ItemSelectionChanged += selectAsset;
+            assetListView.VirtualItemsSelectionRangeChanged += assetListView_VirtualItemsSelectionRangeChanged;
             assetListView.RetrieveVirtualItem += assetListView_RetrieveVirtualItem;
             assetListView.MouseClick += assetListView_MouseClick;
             assetListView.KeyDown += assetListView_KeyDown;

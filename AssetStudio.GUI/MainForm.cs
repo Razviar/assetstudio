@@ -84,6 +84,8 @@ namespace AssetStudio.GUI
         public MainForm()
         {
             Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
+            // Loading and exporting run on thread-pool threads too: give them the same number format
+            CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             InitializeComponent();
             Text = $"Studio v{Application.ProductVersion}";
             InitializeExportOptions();
@@ -1565,16 +1567,36 @@ namespace AssetStudio.GUI
             }
         }
 
+        private string pendingStatusText;
+        private int statusUpdateQueued;
+
         private void StatusStripUpdate(string statusText)
         {
-            if (InvokeRequired)
-            {
-                var result = BeginInvoke(() => { toolStripStatusLabel1.Text = statusText; });
-                result.AsyncWaitHandle.WaitOne();
-            }
-            else
+            if (!InvokeRequired)
             {
                 toolStripStatusLabel1.Text = statusText;
+                return;
+            }
+
+            // Parallel loading and exporting report thousands of lines from worker threads.
+            // Waiting for the UI to paint each one held every worker up behind the UI thread;
+            // keep the latest text and have at most one update queued.
+            Volatile.Write(ref pendingStatusText, statusText);
+            if (Interlocked.Exchange(ref statusUpdateQueued, 1) == 0)
+            {
+                try
+                {
+                    BeginInvoke(() =>
+                    {
+                        Interlocked.Exchange(ref statusUpdateQueued, 0);
+                        toolStripStatusLabel1.Text = Volatile.Read(ref pendingStatusText);
+                    });
+                }
+                catch (InvalidOperationException)
+                {
+                    // The form is closing
+                    Interlocked.Exchange(ref statusUpdateQueued, 0);
+                }
             }
         }
 
@@ -2039,15 +2061,46 @@ namespace AssetStudio.GUI
             if (visibleAssets.Count == 0)
                 return;
 
-            assetListView.BeginUpdate();
-            // For virtual ListView, we need to use SelectedIndices
-            for (int i = 0; i < visibleAssets.Count; i++)
-            {
-                assetListView.SelectedIndices.Add(i);
-            }
-            assetListView.EndUpdate();
+            // Adding the indices one by one raised ItemSelectionChanged, and so a preview, for
+            // every asset. LVM_SETITEMSTATE on item -1 selects them all in one message, which a
+            // virtual list reports as a single VirtualItemsSelectionRangeChanged.
+            var item = new LVITEM { mask = LVIF_STATE, stateMask = LVIS_SELECTED, state = LVIS_SELECTED };
+            SendMessage(assetListView.Handle, LVM_SETITEMSTATE, new IntPtr(-1), ref item);
             UpdateAssetCountStatus();
         }
+
+        private void assetListView_VirtualItemsSelectionRangeChanged(object sender, ListViewVirtualItemsSelectionRangeChangedEventArgs e)
+        {
+            // Select all and Shift+click ranges come here instead of ItemSelectionChanged
+            UpdateAssetCountStatus();
+        }
+
+        private const int LVM_SETITEMSTATE = 0x1000 + 43;
+        private const uint LVIF_STATE = 0x8;
+        private const uint LVIS_SELECTED = 0x2;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct LVITEM
+        {
+            public uint mask;
+            public int iItem;
+            public int iSubItem;
+            public uint state;
+            public uint stateMask;
+            public IntPtr pszText;
+            public int cchTextMax;
+            public int iImage;
+            public IntPtr lParam;
+            public int iIndent;
+            public int iGroupId;
+            public uint cColumns;
+            public IntPtr puColumns;
+            public IntPtr piColFmt;
+            public int iGroup;
+        }
+
+        [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, ref LVITEM lParam);
 
         private async void ExportAssets(ExportFilter type, ExportType exportType)
         {
