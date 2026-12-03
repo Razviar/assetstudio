@@ -1,846 +1,161 @@
 # AI Assistant Onboarding Guide for AssetStudio
 
-**Last Updated**: November 19, 2025  
-**Project Version**: 2.3.1  
-**Purpose**: This document provides AI assistants with comprehensive context to effectively contribute to the AssetStudio project.
+**Purpose**: what an assistant needs to know before changing this code, checked against the code as of 2.5.0 (December 2026). The version itself is in [VERSION](VERSION). User-facing documentation is in [README.md](README.md), the release process in [RELEASE.md](RELEASE.md), and the Unity 6 format work in [UNITY_6000_FIXES.md](UNITY_6000_FIXES.md).
 
 ---
 
-## Table of Contents
+## Project overview
 
-1. [Project Overview](#project-overview)
-2. [Architecture](#architecture)
-3. [Critical Concepts](#critical-concepts)
-4. [Development Guidelines](#development-guidelines)
-5. [Common Tasks](#common-tasks)
-6. [Troubleshooting Guide](#troubleshooting-guide)
-7. [Version History & Context](#version-history--context)
+AssetStudio reads Unity game files (bundles, serialized files, resource files) and exports their assets (textures, meshes, models, audio, shaders, MonoBehaviour data...) to standard formats. It supports Unity 2.x through Unity 6 (6000.x), and a list of games with their own encryption or containers (miHoYo, UnityCN and others, chosen with `--game`).
+
+- **Language**: C#. Every project targets both `net8.0-windows` and `net10.0-windows`; the tests target `net10.0-windows`.
+- **Programs**: a Windows Forms GUI (`AssetStudio.GUI`) and a command-line tool (`AssetStudio.CLI`).
+- **Version**: one place, the `VERSION` file. `Directory.Build.props` stamps it on every assembly. Never set `Version`, `AssemblyVersion` or `FileVersion` in a `.csproj`.
+
+### Project structure
+
+```
+AssetStudio/                    Core library: file formats and Unity class readers
+├── Classes/                    One reader per Unity class (Texture2D.cs, Shader.cs, Mesh.cs, Renderer.cs, ...)
+├── AssetsManager.cs            Loads files and folders, reads objects
+├── SerializedFile.cs           Serialized file header, type trees, object table, Unity version
+├── BundleFile.cs               Bundle decompression
+├── TypeTreeHelper.cs           Reads an object through its type tree (JSON export, Dump, GUI preview)
+├── GameManager.cs              GameType and the per-game settings behind --game
+└── Logger.cs, ILogger.cs       Logging
+
+AssetStudio.Utility/            Converters used by both programs
+├── Texture2DConverter.cs       Texture decoding (every Unity format but ARGBFloat/RGBFloat)
+├── Texture2DSwitchDeswizzler.cs
+├── ShaderConverter.cs          .shader text: ShaderLab, programs, parameter listing
+├── MonoBehaviourConverter.cs   Type trees for MonoBehaviours from dummy DLLs
+├── ModelConverter.cs           GameObject/Animator to the FBX exporter
+└── AudioClipConverter.cs       Audio through FMOD
+
+AssetStudio.CLI/                Program.cs (Run, exit codes), Components/CommandLine.cs (options), Studio.cs, Exporter.cs
+AssetStudio.GUI/                MainForm.cs (window, asset list), Studio.cs (export), AssetBrowser.cs (AssetMap browser)
+AssetStudio.FBXWrapper/         Managed side of FBX export
+AssetStudio.FBXNative/          Native FBX library (C++); prebuilt copies are in AssetStudio.GUI/Libraries
+AssetStudio.PInvoke/            Native DLL loading
+AssetStudio.Tests/              xunit tests
+```
+
+The CLI builds into the GUI's output folder (`AssetStudio.GUI/bin/Release/<tfm>/`), so both programs ship side by side.
 
 ---
 
-## Project Overview
-
-### What is AssetStudio?
-
-AssetStudio is a **Unity asset extraction tool** that reads Unity game files and exports assets (textures, models, audio, shaders, etc.) to standard formats. It's a reverse-engineering tool used by modders, researchers, and game archivists.
-
-### Key Facts
-
-- **Language**: C# (.NET 10)
-- **Supported Unity Versions**: Unity 2.x through Unity 6 (6000.x series)
-- **Primary Users**: Game modders, asset extractors, researchers
-- **Interface**: Both GUI (AssetStudio.GUI) and CLI (AssetStudio.CLI)
-- **Critical Feature**: Multi-threaded loading/export for performance
-
-### Project Structure
+## How loading and export work
 
 ```
-AssetStudio/                    # Core library (asset parsing logic)
-├── Classes/                    # Unity class deserializers
-│   ├── Shader.cs              # Shader parsing (COMPLEX - Unity 6 issues)
-│   ├── Texture2D.cs           # Texture parsing
-│   ├── Mesh.cs                # 3D model parsing
-│   └── ...
-├── AssetsManager.cs           # Main orchestrator (parallel loading)
-├── SerializedFile.cs          # Unity asset file parser
-├── BundleFile.cs              # Unity bundle decompression
-└── TypeTree.cs                # Runtime type information
-
-AssetStudio.CLI/               # Command-line interface
-├── Program.cs                 # CLI entry point
-└── Exporter.cs                # Batch export logic
-
-AssetStudio.GUI/               # Windows Forms GUI
-├── MainForm.cs                # Main window
-├── AssetBrowser.cs            # Asset list view
-└── Studio.cs                  # GUI-specific orchestration
-
-AssetStudio.Utility/           # Export utilities
-├── Texture2DConverter.cs      # Image export (PNG, JPEG, etc.)
-├── ModelConverter.cs          # 3D model export (FBX, OBJ)
-├── AudioClipConverter.cs      # Audio export (WAV, MP3)
-└── ShaderConverter.cs         # Shader text export
-
-AssetStudio.FBXWrapper/        # FBX export wrapper
-AssetStudio.FBXNative/         # Native FBX library (C++)
-AssetStudio.PInvoke/           # Platform invoke utilities
+LoadFiles / LoadFolder (AssetsManager)
+  → files loaded in parallel batches (Parallel.For), bundles decompressed
+  → ReadAssets: each object read by its Classes/*.cs reader, one object at a time
+  → ProcessAssets: links (containers, GameObject trees), one at a time
+  → asset list (GUI) or filters (CLI)
+  → Studio.ExportAssets: Parallel.ForEach over groups of assets that share a file name;
+    the assets of one group export one after another, so names never collide
 ```
 
-### Current State (November 2025)
-
-**Recent Work:**
-
-- ✅ **v2.3.0** (Nov 15): Unity 6 support, .NET 10 upgrade
-- ✅ **v2.3.1** (Nov 19): TypeTree deserialization fixes, graceful error handling
-- 🔄 **Ongoing**: Unity 6 shader serialization format issues (1,082 parse failures)
-
-**Known Issues:**
-
-- Unity 6 (6000.0.58f2) changed Shader serialization format without documentation
-- ~1,082 shaders fail to fully parse (Marvel Snap game on Unity 6000.0.58f2)
-- Error handling implemented to prevent crashes, but full parsing not yet achieved
+- **Shared streams**: objects of one file read from the same stream. `Object.cs` and `ResourceReader.cs` lock `reader.BaseStream` around every read of shared data, because export runs in parallel (`SharedStreamTests` covers it).
+- **A reader that throws**: `AssetsManager.ReadAssets` catches each object's failure and logs "Unable to load object"; the rest of the file still loads. Readers themselves do not catch: a wrong layout should fail loudly, not produce half an object.
+- **Type tree reads** (`TypeTreeHelper.ReadType`): a field that fails is logged as a warning, set to null, and the fields after it are left out, because the stream is out of step from there.
 
 ---
 
-## Architecture
+## Critical concepts
 
-### Data Flow
+### Unity version
 
-```
-User Input (Files/Folders)
-    ↓
-AssetsManager.LoadFiles()
-    ↓
-Parallel Bundle Decompression (BundleFile.cs)
-    ↓
-SerializedFile.Parse() → TypeTree reading
-    ↓
-Object Deserialization (Classes/*.cs)
-    ↓
-AssetBrowser Display / Export Queue
-    ↓
-Parallel Export (Exporter.cs)
-    ↓
-Output Files (PNG, FBX, OBJ, etc.)
+`reader.version` is an `int[]`. 6000.0.58f2 is `[6000, 0, 58, 2]`: the last number is the one after the letter, and the letter itself is in `SerializedFile.buildType`.
+
+```csharp
+if (version[0] > 2020 || (version[0] == 2020 && version[1] >= 2)) // 2020.2 and up
 ```
 
-### Key Classes
+Unity 6 is `version[0] >= 6000`; 2023 is the year before it.
 
-#### **AssetsManager** (`AssetsManager.cs`)
+**Stripped versions**: some games write `0.0.0` in their headers (Marvel Snap does). The user then gives the version: `--unity_version` in the CLI, `AssetsManager.SpecifyUnityVersion`. In the GUI, `AssetsManager.OnVersionPrompt` opens a dialog once, and the answer applies to the rest of the batch.
 
-- **Purpose**: Orchestrates file loading, parallel processing, dependency resolution
-- **Critical Methods**:
-  - `LoadFiles()`: Entry point for loading files/folders
-  - `LoadAssetsFile()`: Parses individual Unity asset files
-  - `ProcessAssets()`: Deserializes objects in parallel
-- **Threading**: Extensive use of `Task.Run()`, `Parallel.ForEach()`
-- **Thread Safety**: Uses locks (`assetsFileListLock`, `importFilesLock`)
+### Texture formats
 
-#### **SerializedFile** (`SerializedFile.cs`)
+`TextureFormat` uses Unity's numbers. Read it through `Texture2D.ReadTextureFormat(value, version, game)`, never with a raw cast. miHoYo games (`GameType.IsMhyGroup()`) and files from before Unity 2019 write an R16 variant at 66 and every later format one higher; the method maps those back.
 
-- **Purpose**: Low-level Unity asset file parser
-- **Key Concepts**:
-  - Reads file headers (version, endianness, platform)
-  - Parses TypeTree (runtime type information)
-  - Builds object table (m_Objects)
-- **Version Detection**: Critical for format differences across Unity versions
+### Type trees and `[SerializeReference]`
 
-#### **ObjectReader** (`ObjectReader.cs`)
+- When a file has type trees, `TypeTreeHelper` reads any object through them. That is how MonoBehaviours become JSON and Dump text.
+- A file without type trees (common in IL2CPP games) needs dummy DLLs: `--dummy_dlls` in the CLI, or the "Select Assembly Folder" dialog in the GUI. `MonoBehaviourConverter` then builds the tree from the script class.
+- A MonoBehaviour's `references` block (`ManagedReferencesRegistry`) is read as UnityPy reads it. Each entry's `data` is laid out by the reference type it names in the file's `m_RefTypes`. Registry version 1 is written in version 2's shape.
 
-- **Purpose**: Wrapper around EndianBinaryReader with version context
-- **Usage**: All deserialization classes receive `ObjectReader reader`
-- **Version Access**: `reader.version` array (e.g., `[6000, 0, 58, 2]` for Unity 6000.0.58f2)
+### Shaders
 
-#### **TypeTree** (`TypeTree.cs`, `TypeTreeNode.cs`)
+`Shader.cs` parses Unity 6 shaders fully. `ShaderConverter` writes ShaderLab text:
+- Player builds from 2021.3.10 / 2022.1.13 keep their programs in `m_PlayerSubPrograms` (indexed by hardware tier). Each sub program's blob holds code entries and separate parameter entries (`m_ParameterBlobIndices`).
+- An entry is read only through the index that names it.
+- Each sub program starts with a parameter listing (`ConstBuffer`, `Vector 1248 [unity_MatrixVP]`, `BindCB`, `SetTexture`...) built from its parameter entry and `m_CommonParameters`.
+- The details and the checks behind them are in UNITY_6000_FIXES.md.
 
-- **Purpose**: Stores runtime type structure for Unity classes
-- **Why Important**: Allows deserialization of unknown/modified Unity classes
-- **Format**: Tree of nodes describing field names, types, sizes
-- **Problem Area**: Unity 6 has different TypeTree structures for some classes
+### Games
 
-### Threading Model
-
-**AssetStudio is HEAVILY multi-threaded:**
-
-1. **Bundle Decompression**: Parallel decompression of `.bundle` files
-2. **Asset File Loading**: Multiple files loaded concurrently
-3. **Object Deserialization**: Objects processed in parallel batches
-4. **Asset Export**: Export operations parallelized per-asset
-
-**Thread Safety Requirements:**
-
-- All writes to `assetsFileList` use locks
-- Resource readers stored in `ConcurrentDictionary`
-- Logger must be thread-safe
-- Object constructors should be stateless (read-only operations)
+`GameType` (in `GameManager.cs`) lists the supported games: `Normal` for an ordinary Unity game, plus the GI/SR/ZZZ/BH3 families and their betas, UnityCN games (with a key index) and others. `--game` is required in the CLI, and `--help` lists the values.
 
 ---
 
-## Critical Concepts
+## Logging
 
-### Unity Serialization Format
-
-Unity stores assets in a binary format with:
-
-- **Header**: Magic bytes, version, endianness, platform
-- **Type Metadata**: TypeTree describing object structure
-- **Object Table**: List of all objects with offsets
-- **Object Data**: Serialized binary data
-
-**Key Insight**: Format changes between Unity versions WITHOUT clear documentation.
-
-### Version Handling
-
-Unity version stored as `int[]`:
-
-```csharp
-// Unity 2021.3.10f1 → [2021, 3, 10, 1]
-// Unity 6000.0.58f2 → [6000, 0, 58, 2]
-reader.version[0]  // Major (2021 or 6000)
-reader.version[1]  // Minor
-reader.version[2]  // Patch
-reader.version[3]  // Type (0=a, 1=b, 2=f, 3=p)
-```
-
-**Critical Pattern:**
-
-```csharp
-if (version[0] > 2020 || (version[0] == 2020 && version[1] >= 2))
-{
-    // 2020.2 and up
-}
-
-if (version[0] >= 6000)
-{
-    // Unity 6 specific
-}
-```
-
-### Error Handling Philosophy
-
-**Graceful Degradation Over Crashes:**
-
-- Prefer partial data over total failure
-- Use try-catch in deserializers to continue loading
-- Log errors at appropriate levels:
-  - `Logger.Error()`: Critical failures (file corruption)
-  - `Logger.Warning()`: Parse failures but recoverable
-  - `Logger.Verbose()`: Format differences, debug info
-  - `Logger.Info()`: Normal operations
-
-**Example** (from Shader.cs):
-
-```csharp
-public Shader(ObjectReader reader) : base(reader)
-{
-    try
-    {
-        // Parse shader data
-        m_ParsedForm = new SerializedShader(reader);
-        // ... more parsing
-    }
-    catch (Exception ex)
-    {
-        Logger.Warning($"Failed to parse Shader (Unity {version}): {ex.Message}");
-        // Shader still loads with basic info (name, type)
-    }
-}
-```
-
-### Game-Specific Handling
-
-**Special Games** (MiHoYo, Unity China):
-
-```csharp
-public enum Game
-{
-    BH3,      // Honkai Impact 3rd
-    GI,       // Genshin Impact
-    SR,       // Honkai: Star Rail
-    ZZZ,      // Zenless Zone Zero
-    CB1, CB2, CB3,  // Closed Beta versions
-    TOT,      // Tears of Themis
-}
-```
-
-**These games use**:
-
-- Encrypted bundles (XOR encryption)
-- Custom file formats (MhyFile.cs, BlbFile.cs)
-- Asset index files (to recover stripped containers)
-
-### TypeTree vs. Class-Based Deserialization
-
-**Two Modes:**
-
-1. **Class-Based** (Preferred):
-
-   - Handwritten C# classes (e.g., `Shader.cs`, `Texture2D.cs`)
-   - Fast, type-safe, IDE-friendly
-   - Requires updating when Unity format changes
-
-2. **TypeTree-Based** (Fallback):
-   - Generic dictionary-based deserialization
-   - Slower, untyped (everything is `object`)
-   - Works for unknown classes or when format changes
-
-**When to Use Each:**
-
-- Use class-based for common assets (Texture2D, Mesh, Material, etc.)
-- TypeTree for rare/custom classes or MonoBehaviour scripts
+- Call `Logger.Verbose`, `Debug`, `Info`, `Warning` or `Error` with one message string. There is no format-string overload; use interpolation. `Logger.Error(message, exception)` adds the exception.
+- `Logger.Flags` picks which levels are shown. Each level is checked on its own; the flags never change which code runs.
+- **CLI**: `--logger_flags Warning,Error` (values joined with `,` or `|`, or given separately). The default is Debug, Info, Warning and Error. `--silent` hides everything.
+- **GUI**: the **Debug** menu has **Logged events** and **Enable file logging**.
+- **File log**: `log.txt` next to the exe; the previous run's is kept as `log_prev.txt`. On by default in the GUI. In the CLI, only when the app setting `enableFileLogging` is set.
 
 ---
 
-## Development Guidelines
+## CLI behaviour worth knowing
 
-### Code Style
+- Exit code **1** for:
+  - a bad argument, an unknown game or key index;
+  - a `--types` value that is not a class type (it used to export everything);
+  - a missing input path, or one that holds no files;
+  - an unexpected exception.
 
-**Follow existing patterns:**
-
-```csharp
-// Naming conventions
-public class SerializedShader           // PascalCase for classes
-private List<SerializedPass> m_Passes;  // m_ prefix for fields
-public int PassCount { get; }           // PascalCase for properties
-
-// Version checks (always check major first)
-if (version[0] > 2020 || (version[0] == 2020 && version[1] >= 2))
-{
-    // New format
-}
-
-// Alignment after reading variable-length data
-reader.AlignStream();  // Aligns to 4-byte boundary
-
-// Array reading
-int count = reader.ReadInt32();
-List<MyType> items = new List<MyType>();
-for (int i = 0; i < count; i++)
-{
-    items.Add(new MyType(reader));
-}
-```
-
-### Adding Unity Version Support
-
-**When Unity releases a new version:**
-
-1. **Test with real game files** (not Unity Editor exports)
-2. **Check for format changes**:
-   - Look for TypeTree structure differences
-   - Monitor log for parse failures
-   - Compare hex dumps between versions
-3. **Update version checks** in affected classes
-4. **Add error handling** for unknown fields
-5. **Update README** with version support
-
-**Example** (adding Unity 2024 support):
-
-```csharp
-// Before
-if (version[0] >= 2023)
-{
-    // 2023 format
-}
-
-// After
-if (version[0] >= 2024)
-{
-    // 2024 format
-    var newField = reader.ReadInt32();
-}
-else if (version[0] >= 2023)
-{
-    // 2023 format
-}
-```
-
-### Shader Format Changes (Critical Area)
-
-**Problem**: Unity 6 changed shader serialization without documentation.
-
-**Symptoms**:
-
-- "Unable to read beyond the end of the stream"
-- "String length [large number] exceeds remaining bytes"
-- Exceptions in `SerializedPass` constructor
-
-**Current Approach** (v2.3.1):
-
-- 4-layer error handling (Shader → SerializedShader → SerializedSubShader → SerializedPass)
-- Graceful degradation (shaders load with partial data)
-- Verbose logging for debugging
-
-**If you need to update Shader.cs**:
-
-1. Read entire file to understand structure
-2. Check all 4 constructor levels (Shader, SerializedShader, SerializedSubShader, SerializedPass)
-3. Test with Unity 6 game files (Marvel Snap, etc.)
-4. Ensure error handling preserves basic shader info
-
-### Testing Approach
-
-**No automated unit tests** (reverse engineering makes this hard).
-
-**Manual Testing:**
-
-1. **Get test files**: Download Unity games (Steam, Epic, mobile games)
-2. **Load in AssetStudio GUI**: Check console output for errors
-3. **Check error counts**: Compare before/after changes
-4. **Export assets**: Ensure output files are valid
-5. **Test multiple Unity versions**: 2019, 2020, 2021, 2022, 2023, Unity 6
-
-**Common Test Games:**
-
-- **Genshin Impact**: Unity 2020.3 (MiHoYo encryption)
-- **Marvel Snap**: Unity 6000.0.58f2 (latest format)
-- **Among Us**: Unity 2019.4 (simple, good baseline)
-
-### Performance Considerations
-
-**This tool processes GIGABYTES of data:**
-
-1. **Use parallel processing**: Already done in AssetsManager
-2. **Avoid unnecessary allocations**: Reuse buffers where possible
-3. **Stream large data**: Don't load entire files into memory
-4. **Cache lookups**: `assetsFileIndexCache`, `resourceFileReaders`
-5. **Lock minimally**: Hold locks as briefly as possible
-
-**Example** (efficient array reading):
-
-```csharp
-// Good: Preallocate
-var items = new List<SerializedPass>(numPasses);
-for (int i = 0; i < numPasses; i++)
-{
-    items.Add(new SerializedPass(reader));
-}
-
-// Bad: Growing list
-var items = new List<SerializedPass>();  // Default capacity too small
-```
-
-### Logging Best Practices
-
-**Use appropriate log levels:**
-
-```csharp
-Logger.Error("Failed to open file: {0}", path);      // File I/O failures
-Logger.Warning("Failed to parse Shader (Unity 6)");   // Parse failures (recoverable)
-Logger.Info("Loaded 1,234 assets from bundle");       // User-facing progress
-Logger.Verbose("SerializedPass: version 6000.0.58");  // Debug info (disabled by default)
-```
-
-**Include context in messages:**
-
-```csharp
-// Good
-Logger.Warning($"Failed to parse Shader '{m_Name}' (Unity {version[0]}.{version[1]}.{version[2]}): {ex.Message}");
-
-// Bad
-Logger.Warning("Parse failed");
-```
+  Otherwise **0**, even if single assets failed to export: those are logged as errors.
+- `--names` and `--containers` take several values. Each is a case-insensitive regex, or the path of a file with one regex per line.
+- `--export_type JSON` writes the type-tree JSON (the same as `Convert` for a MonoBehaviour), and `Dump` writes the type-tree text.
 
 ---
 
-## Common Tasks
+## Development guidelines
 
-### Task 1: Adding Support for a New Unity Class
-
-**Example**: Adding support for `MyNewAsset` class
-
-1. **Create class file**: `AssetStudio/Classes/MyNewAsset.cs`
-
-```csharp
-namespace AssetStudio
-{
-    public class MyNewAsset : Object
-    {
-        public string m_Name;
-        public int m_SomeValue;
-        public List<PPtr<Texture2D>> m_Textures;
-
-        public MyNewAsset(ObjectReader reader) : base(reader)
-        {
-            m_Name = reader.ReadAlignedString();
-            m_SomeValue = reader.ReadInt32();
-
-            int textureCount = reader.ReadInt32();
-            m_Textures = new List<PPtr<Texture2D>>();
-            for (int i = 0; i < textureCount; i++)
-            {
-                m_Textures.Add(new PPtr<Texture2D>(reader));
-            }
-        }
-    }
-}
-```
-
-2. **Register in ObjectReader** (if needed for automatic deserialization)
-
-3. **Test with real Unity files**
-
-### Task 2: Fixing Version-Specific Parse Failures
-
-**Example**: Unity 2024 adds new fields to Texture2D
-
-1. **Analyze error logs**:
-
-   ```
-   [Error] Failed to parse Texture2D: Unable to read beyond end of stream
-   ```
-
-2. **Find affected class**: `AssetStudio/Classes/Texture2D.cs`
-
-3. **Add version check**:
-
-   ```csharp
-   // Existing fields
-   m_Width = reader.ReadInt32();
-   m_Height = reader.ReadInt32();
-
-   // Add new field for Unity 2024+
-   if (version[0] >= 2024)
-   {
-       m_NewFieldInUnity2024 = reader.ReadInt32();
-   }
-
-   // Continue with existing fields
-   m_Format = (TextureFormat)reader.ReadInt32();
-   ```
-
-4. **Test with Unity 2024 game files**
-
-### Task 3: Improving Multi-Threading Performance
-
-**Example**: Speed up texture export
-
-1. **Profile** (add timing logs):
-
-   ```csharp
-   var sw = Stopwatch.StartNew();
-   Parallel.ForEach(textures, texture => {
-       ExportTexture(texture);
-   });
-   Logger.Info($"Exported {textures.Count} textures in {sw.ElapsedMilliseconds}ms");
-   ```
-
-2. **Identify bottlenecks**: File I/O, image encoding, etc.
-
-3. **Optimize** (example: batch file writes):
-
-   ```csharp
-   // Before: Open/close file per texture
-   File.WriteAllBytes(path, imageData);
-
-   // After: Use buffered stream
-   using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920))
-   {
-       fs.Write(imageData, 0, imageData.Length);
-   }
-   ```
-
-### Task 4: Adding Error Handling to a Class
-
-**Example**: Make `Material.cs` resilient to Unity 6 changes
-
-1. **Wrap constructor in try-catch**:
-
-   ```csharp
-   public Material(ObjectReader reader) : base(reader)
-   {
-       try
-       {
-           // All parsing logic
-           m_Shader = new PPtr<Shader>(reader);
-           m_SavedProperties = new UnityPropertySheet(reader);
-       }
-       catch (Exception ex)
-       {
-           Logger.Warning($"Failed to fully parse Material (Unity {reader.version[0]}.{reader.version[1]}): {ex.Message}");
-           // Material still accessible with partial data
-       }
-   }
-   ```
-
-2. **Add nested try-catch for complex sub-objects** (if needed)
-
-3. **Test that partial data is still useful**
-
-### Task 5: Investigating Unknown Format Changes
-
-**Example**: Unity 6 shader format mystery
-
-1. **Collect error samples**:
-
-   ```powershell
-   Select-String -Path log.txt -Pattern "Failed to parse" -Context 3,3
-   ```
-
-2. **Look for patterns**:
-
-   - Same error across multiple assets?
-   - Specific Unity version?
-   - Occurs at specific field reads?
-
-3. **Hex dump comparison**:
-
-   - Export same asset from Unity 5 vs Unity 6
-   - Compare binary structure
-   - Look for added/removed fields
-
-4. **Add debug logging**:
-
-   ```csharp
-   Logger.Verbose($"About to read field X at position {reader.Position}");
-   var value = reader.ReadInt32();
-   Logger.Verbose($"Read value: {value}");
-   ```
-
-5. **Implement best-guess format** with error handling
+- **Version checks**: compare the full version, as above. Before you change a reader, find the Unity version where the field appeared, in a type-tree dump or AssetRipper / UnityPy.
+- **Unity 6 changes**: get the layout from real data, not from a guess. The type tree of a file that has one is the ground truth. UNITY_6000_FIXES.md shows how each Unity 6 change was confirmed.
+- **Threading**: anything an export reads from a shared stream must hold the stream's lock. Keep readers free of shared state.
+- **Tests**: add a test for each fix in `AssetStudio.Tests`. Readers and converters are tested on hand-built streams and type trees (see `TypeTreeReferencesTests`, `ShaderConverterTests`, `TextureFormatTests`, `CommandLineTests`).
+- **Test against a game** when you have one. Copy its files out first: loading a folder can write merged split files next to the input.
 
 ---
 
-## Troubleshooting Guide
-
-### Problem: "Unable to read beyond the end of the stream"
-
-**Causes:**
-
-1. Unity version format changed (fields added/removed)
-2. Incorrect version detection
-3. Alignment issue (forgot `reader.AlignStream()`)
-
-**Solutions:**
-
-1. Check `reader.version` at error location
-2. Compare with similar Unity versions
-3. Add version-specific code path
-4. Wrap in try-catch for graceful degradation
-
-**Example**:
-
-```csharp
-// Before (crashes on Unity 6)
-m_SomeField = reader.ReadInt32();
-
-// After (handles Unity 6)
-if (version[0] >= 6000)
-{
-    m_Unity6Field = reader.ReadInt32();  // New field in Unity 6
-}
-m_SomeField = reader.ReadInt32();
-```
-
-### Problem: "String length [huge number] exceeds remaining bytes"
-
-**Causes:**
-
-1. Reading at wrong stream position (missed fields)
-2. Alignment issue
-3. Format changed and we're reading data as string when it's not
-
-**Solutions:**
-
-1. Check if fields were added BEFORE the string read
-2. Add `reader.AlignStream()` before string read
-3. Wrap in try-catch and log position:
-   ```csharp
-   try
-   {
-       var str = reader.ReadAlignedString();
-   }
-   catch
-   {
-       Logger.Verbose($"Failed at position {reader.Position}, expected string");
-   }
-   ```
-
-### Problem: Multi-Threading Deadlock or Crash
-
-**Causes:**
-
-1. Accessing shared resource without lock
-2. Lock ordering issue (lock A then B, vs lock B then A)
-3. Non-thread-safe Logger usage
-
-**Solutions:**
-
-1. Use locks for all shared collections
-2. Keep consistent lock ordering
-3. Use thread-safe data structures (`ConcurrentDictionary`)
-4. Ensure Logger is thread-safe
-
-### Problem: Assets Export as Corrupt/Invalid Files
-
-**Causes:**
-
-1. Incorrect deserialization (read wrong data)
-2. Texture compression format not supported
-3. Endianness issue
-
-**Solutions:**
-
-1. Check deserialization against Unity documentation
-2. Check `m_TextureFormat` and ensure converter supports it
-3. Verify `reader.endian` matches file endianness
-
----
-
-## Version History & Context
-
-### v2.3.1 (November 19, 2025) - Current
-
-**Changes:**
-
-- Added TypeTree deserialization error handling (graceful skipping)
-- Implemented 4-layer error handling in Shader classes
-- Improved Unity 6 resilience (reduced crashes from 1,290 → 1,082)
-
-**Known Issues:**
-
-- 1,082 shaders still fail to fully parse on Unity 6000.0.58f2
-- Unity 6 format changes undocumented
-
-**Context:**
-
-- Marvel Snap game (Unity 6000.0.58f2) revealed shader format issues
-- Log analysis showed 22,361 errors (21,989 TypeTree, 1,082 shaders)
-- Graceful degradation preferred over crash-and-burn
-
-### v2.3.0 (November 15, 2025)
-
-**Major Changes:**
-
-- Unity 6 (6000.x) version support
-- .NET 10 upgrade (from .NET 8)
-- Texture2D format updates for Unity 2023.2+
-
-**Context:**
-
-- Unity 6 uses 6000.x.y versioning (not year-based)
-- Removed deprecated Texture2D fields
-
-### v2.2.x and Earlier
-
-**History:**
-
-- Originally forked from Perfare/AssetStudio
-- Enhanced by RazTools with multi-threading
-- Continued development after upstream pause
-
-**Key Features Added Over Time:**
-
-- Parallel bundle loading (2-8x speedup)
-- Game-specific support (MiHoYo games)
-- Interactive version prompt for stripped builds
-- CLI interface for automation
-
----
-
-## Quick Reference
-
-### File Locations
-
-| What                 | Where                               |
-| -------------------- | ----------------------------------- |
-| Version number       | `VERSION` file (root)               |
-| Class deserializers  | `AssetStudio/Classes/*.cs`          |
-| Main orchestration   | `AssetStudio/AssetsManager.cs`      |
-| GUI main form        | `AssetStudio.GUI/MainForm.cs`       |
-| CLI entry point      | `AssetStudio.CLI/Program.cs`        |
-| Export logic         | `AssetStudio.Utility/*Converter.cs` |
-| Release instructions | `RELEASE.md`                        |
-
-### Important Patterns
-
-```csharp
-// Reading arrays
-int count = reader.ReadInt32();
-for (int i = 0; i < count; i++) { /* read items */ }
-
-// Version checks
-if (version[0] >= 6000) { /* Unity 6+ */ }
-if (version[0] > 2020 || (version[0] == 2020 && version[1] >= 2)) { /* 2020.2+ */ }
-
-// Alignment
-reader.AlignStream();  // After variable-length data (strings, arrays)
-
-// Error handling
-try { /* parse */ }
-catch (Exception ex) { Logger.Warning($"Parse failed: {ex.Message}"); }
-
-// PPtr (Unity object reference)
-var shader = new PPtr<Shader>(reader);  // Deserializes reference
-var actualShader = shader.TryGet(assetsFile);  // Resolves to actual object
-```
-
-### Common Unity Types
-
-| C# Type             | Unity Type       | Notes                                  |
-| ------------------- | ---------------- | -------------------------------------- |
-| `PPtr<T>`           | Object reference | `m_FileID` + `m_PathID`                |
-| `Vector3`           | 3D vector        | 3 floats (x, y, z)                     |
-| `Quaternion`        | Rotation         | 4 floats (x, y, z, w)                  |
-| `Matrix4x4`         | Transform matrix | 16 floats                              |
-| `Color` / `Color32` | Color            | RGBA (float or byte)                   |
-| `string`            | String           | Int32 length + UTF-8 bytes + alignment |
-
-### Build Commands
+## Build, test, release
 
 ```powershell
-# Full build
 dotnet build AssetStudio.sln -c Release
-
-# CLI only
-dotnet build AssetStudio.CLI/AssetStudio.CLI.csproj -c Release
-
-# GUI only
-dotnet build AssetStudio.GUI/AssetStudio.GUI.csproj -c Release
-
-# Clean
-dotnet clean AssetStudio.sln
+dotnet test AssetStudio.Tests/AssetStudio.Tests.csproj -c Release
 ```
 
-### Release Process
-
-1. Update `VERSION` file
-2. Commit changes: `git commit -m "v2.3.2 - Description"`
-3. Tag: `git tag v2.3.2`
-4. Push: `git push origin main --tags`
-5. GitHub Actions builds and publishes automatically
+- CI (`.github/workflows/build.yml`) builds both frameworks and runs the tests on every pull request, and on every push to main that changes more than Markdown files.
+- To release: bump `VERSION`, commit, then push a tag `vX.Y.Z` equal to it. `.github/workflows/release.yml` checks the tag against VERSION, builds and signs AssetStudio's own binaries (Azure Artifact Signing, publisher DOTGG PTY LTD), checks every signature, and publishes two zips. The details, including what signing needs, are in RELEASE.md.
 
 ---
 
-## Additional Resources
+## Troubleshooting
 
-### Unity Documentation
-
-- [Unity Serialization](https://docs.unity3d.com/Manual/script-Serialization.html)
-- [Unity Asset Bundles](https://docs.unity3d.com/Manual/AssetBundlesIntro.html)
-
-### Reverse Engineering
-
-- [Unity Asset Bundle Extractor (UABE)](https://github.com/SeriousCache/UABE)
-- [Unity Version Archive](https://unity.com/releases/editor/archive)
-
-### Community
-
-- Check GitHub Issues for known problems
-- Review closed PRs for similar changes
-- Look at commit history for context on complex changes
+- **"Unable to read beyond the end of the stream"** or **"String length ... exceeds"**: a reader expects fields the file does not have (or misses some it has) for that Unity version. Compare with the class's type tree. With a stripped version, check first that the right `--unity_version` was given.
+- **A field read as null in JSON, with a warning naming it**: `TypeTreeHelper` lost its place at that field. Look at its node type in the type tree.
+- **Wrong or swapped texture colours**: check the format through `ReadTextureFormat`, and for Switch games the deswizzle.
+- **Corrupt files in a parallel export**: look for a shared stream read without the lock, or two assets writing the same path.
 
 ---
 
-## Final Notes for AI Assistants
+## References
 
-**When working on this project:**
-
-1. **Always check Unity version context** - Format differences are version-dependent
-2. **Prioritize graceful degradation** - Partial data > crashes
-3. **Test with real game files** - Unity Editor exports differ from real games
-4. **Read existing code patterns** - This codebase has established conventions
-5. **Consider thread safety** - Multi-threading is everywhere
-6. **Log verbosely** - Debugging binary formats requires detailed logs
-7. **Be patient with mysteries** - Unity doesn't document everything
-
-**This is a reverse engineering project** - Sometimes you'll encounter:
-
-- Undocumented format changes
-- Game-specific encryption/obfuscation
-- Proprietary Unity modifications
-- Trial-and-error debugging
-
-**The goal**: Make game asset extraction possible even when Unity changes formats unexpectedly.
-
----
-
-**Questions? Check:**
-
-1. This document
-2. `README.md` (user-facing features)
-3. `RELEASE.md` (version/release process)
-4. Code comments in complex classes (Shader.cs, AssetsManager.cs)
-5. Git history for similar changes
-
-Good luck! 🎮
+- [AssetRipper](https://github.com/AssetRipper/AssetRipper) and [UnityPy](https://github.com/K0lb3/UnityPy): the two best references for formats.
+- [Perfare/AssetStudio](https://github.com/Perfare/AssetStudio) and [RazTools/Studio](https://github.com/RazTools/Studio): where this fork comes from.

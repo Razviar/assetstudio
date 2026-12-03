@@ -1,6 +1,7 @@
 # Unity 2023.2 - 6000.3 parsing and Nintendo Switch texture fixes
 
-This file describes what the code on branch `fix/unity6-parsing` does. An earlier version of it described a
+This file describes the Unity 6 parsing and Switch texture work (#17, in 2.4.2), then the shader export (#22, 2.4.2) and
+the shader parameter listing (#23, 2.5.0). An earlier version of it described a
 `version[0] < 6000` gate in `SerializedPass` that was never in the code and blamed Unity 6 for removing fields
 that were already gone in 2023.1; the type-tree dumps do not support either claim.
 
@@ -113,7 +114,7 @@ and one with a short blob all decode as before).
 * Not checked on real data: Switch textures. The sample games are all StandaloneWindows64, so the deswizzler is covered
   by the round-trip tests only.
 
-## Shader export (`AssetStudio.Utility/ShaderConverter.cs`, branch `fix/player-shader-programs`)
+## Shader export (`AssetStudio.Utility/ShaderConverter.cs`, #22, in 2.4.2)
 
 The Shader object parsed, but writing it as text failed for 8 of the 49 shader names in the sample, and the 41 files
 that were written had no `Program` sections.
@@ -157,10 +158,10 @@ Checked on the 408 `top` bundles of the 6000.0.58f2 sample (108 Shader objects, 
   de-DE, uk-UA and en-US, and an `Int` property. 10 of them fail on main; the other two (the `m_SubPrograms` path,
   en-US) pass on both.
 
-Not written by that branch: the parameter entries and `m_CommonParameters` (see "Shader parameters" below). The GUI's
+Not written by #22: the parameter entries and `m_CommonParameters` (#23 writes them, see "Shader parameters" below). The GUI's
 preview converts on the UI thread, so previewing a shader with thousands of programs takes as long as exporting it.
 
-## Shader parameters (`AssetStudio.Utility/ShaderConverter.cs`, branch `feat/shader-parameter-names`)
+## Shader parameters (`AssetStudio.Utility/ShaderConverter.cs`, #23, in 2.5.0)
 
 Nearly all DX11 code in the sample carries no reflection data (18 of the 71803 constant buffers in the decompiled code
 have a name), so the decompiled code reads `cb0[81]` with nothing to say that it is `unity_MatrixVP`. Each sub program
@@ -240,9 +241,8 @@ Checked on the 408 `top` bundles of the 6000.0.58f2 sample, CLI `--types Shader`
 
 ## Not done, known limits
 
-* The 8 Shader errors and the missing `Program` sections described here before are fixed on branch
-  `fix/player-shader-programs`, see "Shader export" above. The parameter entries are written since branch
-  `feat/shader-parameter-names`, see "Shader parameters" above.
+* The 8 Shader errors and the missing `Program` sections described here before are fixed by #22 (2.4.2), see
+  "Shader export" above. The parameter entries are written since #23 (2.5.0), see "Shader parameters" above.
 * The bind channels of a program (`Bind "vertex" Vertex` in Unity's listing) are read past but not written.
 * `Hidden/Universal/HDRDebugView` writes to a UAV (`u1`) that neither its parameter entry nor its common parameters
   name, so it has no `SetUAV` line.
