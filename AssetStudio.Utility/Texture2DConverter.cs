@@ -1,4 +1,5 @@
-﻿using System;
+﻿using SixLabors.ImageSharp;
+using System;
 using System.Buffers;
 using System.Runtime.CompilerServices;
 using Texture2DDecoder;
@@ -15,6 +16,10 @@ namespace AssetStudio
         private BuildTarget platform;
         private int outPutSize;
 
+        private bool switchSwizzled;
+        private int gobsPerBlock;
+        private Size blockSize;
+
         public Texture2DConverter(Texture2D m_Texture2D)
         {
             reader = m_Texture2D.image_data;
@@ -24,6 +29,44 @@ namespace AssetStudio
             version = m_Texture2D.version;
             platform = m_Texture2D.platform;
             outPutSize = m_Width * m_Height * 4;
+            if (platform == BuildTarget.Switch && m_Texture2D.m_PlatformBlob != null && m_Texture2D.m_PlatformBlob.Length >= 12)
+            {
+                SetupSwitchSwizzle(m_Texture2D);
+            }
+        }
+
+        private void SetupSwitchSwizzle(Texture2D m_Texture2D)
+        {
+            //the data of a Switch texture is swizzled (block linear), the third int of m_PlatformBlob is log2 of the block height in gobs
+            var gobsPerBlockLog2 = BitConverter.ToInt32(m_Texture2D.m_PlatformBlob, 8);
+            if (gobsPerBlockLog2 < 0 || gobsPerBlockLog2 > 8)
+            {
+                Logger.Warning($"Switch texture \"{m_Texture2D.m_Name}\": gobs per block 1 << {gobsPerBlockLog2} is not valid, decoding the data as is");
+                return;
+            }
+
+            var textureFormat = m_TextureFormat;
+            switch (textureFormat)
+            {
+                //in older versions of unity, rgb24 has a platformBlob which shouldn't
+                //be possible. it turns out in this case, the image is just rgba32.
+                case TextureFormat.RGB24:
+                    textureFormat = TextureFormat.RGBA32;
+                    break;
+                case TextureFormat.BGR24:
+                    textureFormat = TextureFormat.BGRA32;
+                    break;
+            }
+
+            if (!Texture2DSwitchDeswizzler.TryGetTextureFormatBlockSize(textureFormat, out blockSize))
+            {
+                Logger.Warning($"Switch texture \"{m_Texture2D.m_Name}\": format {m_TextureFormat} can't be deswizzled, decoding the data as is");
+                return;
+            }
+
+            m_TextureFormat = textureFormat;
+            gobsPerBlock = 1 << gobsPerBlockLog2;
+            switchSwizzled = true;
         }
 
         public bool DecodeTexture2D(byte[] bytes)
@@ -37,6 +80,10 @@ namespace AssetStudio
             try
             {
                 reader.GetData(buff);
+                if (switchSwizzled && !Texture2DSwitchDeswizzler.Unswizzle(buff.AsSpan(0, reader.Size), new Size(m_Width, m_Height), blockSize, gobsPerBlock))
+                {
+                    return false;
+                }
                 switch (m_TextureFormat)
                 {
                     case TextureFormat.Alpha8: //test pass
