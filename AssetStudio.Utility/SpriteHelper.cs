@@ -45,12 +45,17 @@ namespace AssetStudio
                         var height = (int)(m_Texture2D.m_Height / downscaleMultiplier);
                         originalImage.Mutate(x => x.Resize(width, height));
                     }
-                    var rectX = (int)Math.Floor(textureRect.x);
-                    var rectY = (int)Math.Floor(textureRect.y);
+                    var rectX = Math.Max((int)Math.Floor(textureRect.x), 0);
+                    var rectY = Math.Max((int)Math.Floor(textureRect.y), 0);
                     var rectRight = (int)Math.Ceiling(textureRect.x + textureRect.width);
                     var rectBottom = (int)Math.Ceiling(textureRect.y + textureRect.height);
                     rectRight = Math.Min(rectRight, originalImage.Width);
                     rectBottom = Math.Min(rectBottom, originalImage.Height);
+                    if (rectRight <= rectX || rectBottom <= rectY)
+                    {
+                        Logger.Warning($"Sprite \"{m_Sprite.m_Name}\": texture rect ({textureRect.x}, {textureRect.y}, {textureRect.width}, {textureRect.height}) is outside of the {originalImage.Width}x{originalImage.Height} texture \"{m_Texture2D.m_Name}\"");
+                        return null;
+                    }
                     var rect = new Rectangle(rectX, rectY, rectRight - rectX, rectBottom - rectY);
                     var spriteImage = originalImage.Clone(x => x.Crop(rect));
                     if (settingsRaw.packed == 1)

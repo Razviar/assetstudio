@@ -66,6 +66,7 @@ namespace AssetStudio
         public bool m_MipMap;
         public int m_MipCount;
         public GLTextureSettings m_TextureSettings;
+        public byte[] m_PlatformBlob;
         public ResourceReader image_data;
         public StreamingInfo m_StreamData;
 
@@ -157,7 +158,6 @@ namespace AssetStudio
             if (hasPlatformBlob && (version[0] > 2020 || (version[0] == 2020 && version[1] >= 2))) //2020.2 and up (includes Unity 6)
             {
                 var blobLen = reader.ReadInt32();
-                byte[] m_PlatformBlob = null;
                 // Sanity check: blobLen should be reasonable (not negative, not larger than remaining object bytes)
                 var remainingBytes = reader.byteSize - (reader.Position - reader.byteStart);
                 if (blobLen > 0 && blobLen <= remainingBytes)
@@ -167,6 +167,7 @@ namespace AssetStudio
                 else if (blobLen > 0)
                 {
                     // Invalid blob length - backtrack
+                    Logger.Warning($"Texture2D \"{m_Name}\": m_PlatformBlob length {blobLen} is larger than the {remainingBytes} bytes left in the object, rewinding 4 bytes");
                     reader.Position -= 4;
                 }
                 // Always align after PlatformBlob array (even if empty)
@@ -267,6 +268,15 @@ namespace AssetStudio
         ASTC_HDR_12x12,
         RG32,
         RGB48,
-        RGBA64
+        RGBA64,
+        //signed formats, names and values as in Unity (RGBA64 above is 75 here, 74 in Unity, because R16_Alt takes 66)
+        R8_SIGNED = 75,
+        RG16_SIGNED,
+        RGB24_SIGNED,
+        RGBA32_SIGNED,
+        R16_SIGNED,
+        RG32_SIGNED,
+        RGB48_SIGNED,
+        RGBA64_SIGNED
     }
 }
