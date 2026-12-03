@@ -67,7 +67,7 @@ namespace AssetStudio
         public byte[] GetData()
         {
             var binaryReader = GetReader();
-            lock (binaryReader)  // Lock on shared reader for thread safety
+            lock (binaryReader.BaseStream)  // objects of one file share this stream: lock the stream, not the reader
             {
                 binaryReader.BaseStream.Position = offset;
                 return binaryReader.ReadBytes((int)size);
@@ -77,7 +77,7 @@ namespace AssetStudio
         public void GetData(byte[] buff)
         {
             var binaryReader = GetReader();
-            lock (binaryReader)  // Lock on shared reader for thread safety
+            lock (binaryReader.BaseStream)  // objects of one file share this stream: lock the stream, not the reader
             {
                 binaryReader.BaseStream.Position = offset;
                 binaryReader.Read(buff, 0, (int)size);
@@ -87,7 +87,7 @@ namespace AssetStudio
         public void WriteData(string path)
         {
             var binaryReader = GetReader();
-            lock (binaryReader)  // Lock on shared reader for thread safety
+            lock (binaryReader.BaseStream)  // objects of one file share this stream: lock the stream, not the reader
             {
                 binaryReader.BaseStream.Position = offset;
                 using (var writer = File.OpenWrite(path))

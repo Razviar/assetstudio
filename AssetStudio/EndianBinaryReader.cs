@@ -28,9 +28,26 @@ namespace AssetStudio
         public long Length => BaseStream.Length;
         public long Remaining => Length - Position;
 
+        // Reads exactly count bytes into the primitive buffer through the virtual Read
+        // (so ObjectReader's bounds check applies). A short read means the end of the
+        // stream: throw like BinaryReader does, instead of decoding stale buffer bytes.
+        private void FillPrimitiveBuffer(int count)
+        {
+            var offset = 0;
+            while (offset < count)
+            {
+                var read = Read(buffer, offset, count - offset);
+                if (read == 0)
+                {
+                    throw new EndOfStreamException("Unable to read beyond the end of the stream.");
+                }
+                offset += read;
+            }
+        }
+
         public override short ReadInt16()
         {
-            Read(buffer, 0, 2);
+            FillPrimitiveBuffer(2);
             if (Endian == EndianType.BigEndian)
             {
                 return BinaryPrimitives.ReadInt16BigEndian(buffer);
@@ -40,7 +57,7 @@ namespace AssetStudio
 
         public override int ReadInt32()
         {
-            Read(buffer, 0, 4);
+            FillPrimitiveBuffer(4);
             if (Endian == EndianType.BigEndian)
             {
                 return BinaryPrimitives.ReadInt32BigEndian(buffer);
@@ -50,7 +67,7 @@ namespace AssetStudio
 
         public override long ReadInt64()
         {
-            Read(buffer, 0, 8);
+            FillPrimitiveBuffer(8);
             if (Endian == EndianType.BigEndian)
             {
                 return BinaryPrimitives.ReadInt64BigEndian(buffer);
@@ -60,7 +77,7 @@ namespace AssetStudio
 
         public override ushort ReadUInt16()
         {
-            Read(buffer, 0, 2);
+            FillPrimitiveBuffer(2);
             if (Endian == EndianType.BigEndian)
             {
                 return BinaryPrimitives.ReadUInt16BigEndian(buffer);
@@ -70,7 +87,7 @@ namespace AssetStudio
 
         public override uint ReadUInt32()
         {
-            Read(buffer, 0, 4);
+            FillPrimitiveBuffer(4);
             if (Endian == EndianType.BigEndian)
             {
                 return BinaryPrimitives.ReadUInt32BigEndian(buffer);
@@ -80,7 +97,7 @@ namespace AssetStudio
 
         public override ulong ReadUInt64()
         {
-            Read(buffer, 0, 8);
+            FillPrimitiveBuffer(8);
             if (Endian == EndianType.BigEndian)
             {
                 return BinaryPrimitives.ReadUInt64BigEndian(buffer);
@@ -90,7 +107,7 @@ namespace AssetStudio
 
         public override float ReadSingle()
         {
-            Read(buffer, 0, 4);
+            FillPrimitiveBuffer(4);
             if (Endian == EndianType.BigEndian)
             {
                 return BinaryPrimitives.ReadSingleBigEndian(buffer);
@@ -100,7 +117,7 @@ namespace AssetStudio
 
         public override double ReadDouble()
         {
-            Read(buffer, 0, 8);
+            FillPrimitiveBuffer(8);
             if (Endian == EndianType.BigEndian)
             {
                 return BinaryPrimitives.ReadDoubleBigEndian(buffer);

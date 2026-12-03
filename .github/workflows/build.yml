@@ -10,6 +10,7 @@ on:
       - '**/.gitignore'
       - '**/.gitattributes'
       - '*.md'
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -49,6 +50,9 @@ jobs:
 
       - name: Build GUI (net10.0-windows)
         run: dotnet build AssetStudio.GUI/AssetStudio.GUI.csproj -c Release -f net10.0-windows --no-restore
+
+      - name: Run tests
+        run: dotnet test AssetStudio.Tests/AssetStudio.Tests.csproj -c Release
 
       - name: Upload .NET 8 Artifact
         uses: actions/upload-artifact@v4

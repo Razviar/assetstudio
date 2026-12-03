@@ -178,7 +178,7 @@ namespace AssetStudio
                 }
                 catch (Exception ex)
                 {
-                    Logger.Warning($"Error reading field '{varNameStr}': {ex.Message}");
+                    Logger.Warning($"{reader.assetsFile?.fileName} PathID {reader.m_PathID}: error reading field '{varNameStr}' ({ex.Message}), the fields after it are left out");
                     // Store null for failed fields and continue
                     obj[varNameStr] = null;
                     break; // Stop processing further fields as we're out of sync
