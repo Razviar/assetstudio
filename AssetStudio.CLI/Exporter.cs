@@ -478,6 +478,11 @@ namespace AssetStudio.CLI
 
         public static bool ExportJSONFile(AssetItem item, string exportPath)
         {
+            // The MonoBehaviour class only holds m_Name, m_Script, m_Enabled and m_GameObject: the script's own fields
+            // come from the type tree (or --dummy_dlls), which is what the Convert export writes
+            if (item.Asset is MonoBehaviour)
+                return ExportMonoBehaviour(item, exportPath);
+
             if (!TryExportFile(exportPath, item, ".json", out var exportFullPath))
                 return false;
 

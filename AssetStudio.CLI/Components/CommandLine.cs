@@ -11,10 +11,11 @@ namespace AssetStudio.CLI
 {
     public static class CommandLine
     {
-        public static void Init(string[] args)
+        /// <returns>The process exit code: 0 on success, non-zero when the arguments do not parse or the run fails.</returns>
+        public static int Init(string[] args)
         {
             var rootCommand = RegisterOptions();
-            rootCommand.Invoke(args);
+            return rootCommand.Invoke(args);
         }
         public static RootCommand RegisterOptions()
         {
@@ -42,7 +43,7 @@ namespace AssetStudio.CLI
                 optionsBinder.Output
             };
 
-            rootCommand.SetHandler(Program.Run, optionsBinder);
+            rootCommand.SetHandler(context => context.ExitCode = Program.Run(optionsBinder.Bind(context.BindingContext)));
 
             return rootCommand;
         }
@@ -95,71 +96,11 @@ namespace AssetStudio.CLI
         public OptionsBinder()
         {
             Silent = new Option<bool>("--silent", "Hide log messages.");
-            LoggerFlags = new Option<LoggerEvent[]>("--logger_flags", "Flags to control toggle log events.") { AllowMultipleArgumentsPerToken = true, ArgumentHelpName = "Verbose|Debug|Info|etc.." };
+            LoggerFlags = new Option<LoggerEvent[]>("--logger_flags", ParseLoggerFlags, false, "Log events to show. Give several as separate values or joined with ',' or '|'.") { AllowMultipleArgumentsPerToken = true, ArgumentHelpName = "Verbose,Debug,Info,Warning,Error,All" };
             TypeFilter = new Option<string[]>("--types", "Specify unity class type(s)") { AllowMultipleArgumentsPerToken = true, ArgumentHelpName = "Texture2D|Shader:Parse|Sprite:Both|etc.." };
-            NameFilter = new Option<Regex[]>("--names", result =>
-            {
-                var items = new List<Regex>();
-                var value = result.Tokens.Single().Value;
-                if (File.Exists(value))
-                {
-                    var lines = File.ReadLines(value);
-                    foreach (var line in lines)
-                    {
-                        if (string.IsNullOrWhiteSpace(line))
-                        {
-                            continue;
-                        }
-
-                        try
-                        {
-                            items.Add(new Regex(line, RegexOptions.IgnoreCase));
-                        }
-                        catch (ArgumentException e)
-                        {
-                            continue;
-                        }
-                    }
-                }
-                else
-                {
-                    items.AddRange(result.Tokens.Select(x => new Regex(x.Value, RegexOptions.IgnoreCase)).ToArray());
-                }
-
-                return items.ToArray();
-            }, false, "Specify name regex filter(s).")
+            NameFilter = new Option<Regex[]>("--names", ParseRegexFilters, false, "Name regex filter(s), case-insensitive, matching anywhere in the name. Each value is a regex, or a file with one regex per line.")
             { AllowMultipleArgumentsPerToken = true };
-            ContainerFilter = new Option<Regex[]>("--containers", result =>
-            {
-                var items = new List<Regex>();
-                var value = result.Tokens.Single().Value;
-                if (File.Exists(value))
-                {
-                    var lines = File.ReadLines(value);
-                    foreach (var line in lines)
-                    {
-                        if (string.IsNullOrWhiteSpace(line))
-                        {
-                            continue;
-                        }
-
-                        try
-                        {
-                            items.Add(new Regex(line, RegexOptions.IgnoreCase));
-                        }
-                        catch (ArgumentException e)
-                        {
-                            continue;
-                        }
-                    }
-                }
-                else
-                {
-                    items.AddRange(result.Tokens.Select(x => new Regex(x.Value, RegexOptions.IgnoreCase)).ToArray());
-                }
-
-                return items.ToArray();
-            }, false, "Specify container regex filter(s).")
+            ContainerFilter = new Option<Regex[]>("--containers", ParseRegexFilters, false, "Container regex filter(s), case-insensitive, matching anywhere in the container. Each value is a regex, or a file with one regex per line.")
             { AllowMultipleArgumentsPerToken = true };
             GameName = new Option<string>("--game", $"Specify Game.") { IsRequired = true };
             KeyIndex = new Option<int>("--key_index", "Specify key index.") { ArgumentHelpName = UnityCNManager.ToString() };
@@ -180,10 +121,7 @@ namespace AssetStudio.CLI
                 return ParseKey(result.Tokens.Single().Value);
             }, false, "XOR key to decrypt MiHoYoBinData.");
 
-            LoggerFlags.AddValidator(FilterValidator);
             TypeFilter.AddValidator(FilterValidator);
-            NameFilter.AddValidator(FilterValidator);
-            ContainerFilter.AddValidator(FilterValidator);
             Key.AddValidator(result =>
             {
                 var value = result.Tokens.Single().Value;
@@ -218,6 +156,89 @@ namespace AssetStudio.CLI
             else
             {
                 return byte.Parse(value);
+            }
+        }
+
+        public Options Bind(BindingContext bindingContext) => GetBoundValue(bindingContext);
+
+        // "Warning,Error", "Warning|Error" and "Warning Error" all give Warning and Error. An unknown name is a parse
+        // error: before, "Warning|Error" failed to parse, printed the help and still exited 0, so nothing was exported.
+        public static LoggerEvent[] ParseLoggerFlags(ArgumentResult result)
+        {
+            var flags = new List<LoggerEvent>();
+            foreach (var token in result.Tokens)
+            {
+                foreach (var name in token.Value.Split(new[] { ',', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (!Enum.TryParse<LoggerEvent>(name, true, out var flag) || !Enum.IsDefined(flag) || int.TryParse(name, out _))
+                    {
+                        result.ErrorMessage = $"Unknown log event \"{name}\" in --logger_flags. Use {string.Join(", ", Enum.GetNames<LoggerEvent>())}.";
+                        return Array.Empty<LoggerEvent>();
+                    }
+                    flags.Add(flag);
+                }
+            }
+            return flags.ToArray();
+        }
+
+        // Each value is a file of regexes (one per line) when such a file exists, and a regex otherwise. Every value
+        // given is used: before, a second value threw, and a file path with a backslash was rejected as a bad regex.
+        public static Regex[] ParseRegexFilters(ArgumentResult result)
+        {
+            var optionName = (result.Parent as OptionResult)?.Option.Name ?? "filter";
+            var items = new List<Regex>();
+            foreach (var token in result.Tokens)
+            {
+                var value = token.Value;
+                if (File.Exists(value))
+                {
+                    var lineNumber = 0;
+                    foreach (var line in File.ReadLines(value))
+                    {
+                        lineNumber++;
+                        if (string.IsNullOrWhiteSpace(line))
+                        {
+                            continue;
+                        }
+                        if (!TryCreateRegex(line, out var regex, out var error))
+                        {
+                            result.ErrorMessage = $"--{optionName}: line {lineNumber} of \"{value}\" is not a valid regex: {error}";
+                            return Array.Empty<Regex>();
+                        }
+                        items.Add(regex);
+                    }
+                }
+                else if (string.IsNullOrWhiteSpace(value))
+                {
+                    result.ErrorMessage = $"--{optionName}: empty value.";
+                    return Array.Empty<Regex>();
+                }
+                else if (TryCreateRegex(value, out var regex, out var error))
+                {
+                    items.Add(regex);
+                }
+                else
+                {
+                    result.ErrorMessage = $"--{optionName}: \"{value}\" is neither a file nor a valid regex: {error}";
+                    return Array.Empty<Regex>();
+                }
+            }
+            return items.ToArray();
+        }
+
+        private static bool TryCreateRegex(string pattern, out Regex regex, out string error)
+        {
+            try
+            {
+                regex = new Regex(pattern, RegexOptions.IgnoreCase);
+                error = null;
+                return true;
+            }
+            catch (ArgumentException e)
+            {
+                regex = null;
+                error = e.Message;
+                return false;
             }
         }
 

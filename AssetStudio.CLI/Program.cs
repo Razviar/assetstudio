@@ -12,16 +12,18 @@ namespace AssetStudio.CLI
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static int Main(string[] args)
         {
             // Exports run on thread-pool threads: write numbers the same way on every machine
             // and every thread (the GUI does the same)
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             CultureInfo.CurrentCulture = new CultureInfo("en-US");
-            CommandLine.Init(args);
+            return CommandLine.Init(args);
         }
 
-        public static void Run(Options o)
+        /// <returns>0 when the run completed (single assets that fail to export are logged as errors and do not
+        /// change it), 1 when it could not start or stopped on an exception.</returns>
+        public static int Run(Options o)
         {
             try
             {
@@ -31,7 +33,7 @@ namespace AssetStudio.CLI
                 {
                     Console.WriteLine("Invalid Game !!");
                     Console.WriteLine(GameManager.SupportedGames());
-                    return;
+                    return 1;
                 }
 
                 if (game.Type.IsUnityCN())
@@ -40,7 +42,7 @@ namespace AssetStudio.CLI
                     {
                         Console.WriteLine("Invalid key index !!");
                         Console.WriteLine($"Available Options: \n{UnityCNManager.ToString()}");
-                        return;
+                        return 1;
                     }
 
                     UnityCN.SetKey(unityCN);
@@ -49,7 +51,7 @@ namespace AssetStudio.CLI
 
                 Studio.Game = game;
                 Logger.Default = new ConsoleLogger();
-                Logger.Flags = o.LoggerFlags.Aggregate((e, x) => e |= x);
+                Logger.Flags = o.LoggerFlags.Aggregate(LoggerEvent.None, (e, x) => e | x);
                 Logger.FileLogging = Settings.Default.enableFileLogging;
                 AssetsHelper.Minimal = Settings.Default.minimalAssetMap;
                 AssetsHelper.SetUnityVersion(o.UnityVersion);
@@ -94,10 +96,11 @@ namespace AssetStudio.CLI
 
                             classTypeFilterList.Add(type);
                         }
-                        catch (Exception e)
+                        catch (Exception)
                         {
-                            Logger.Error($"{typeStr} has invalid format, skipping...");
-                            continue;
+                            // Skipping it used to export every type when no other --types value was valid
+                            Logger.Error($"--types: \"{o.TypeFilter[i]}\" is not a class type (optionally followed by :Parse, :Export or :Both), nothing exported");
+                            return 1;
                         }
                     }
 
@@ -126,6 +129,13 @@ namespace AssetStudio.CLI
                     TypeFlags.SetType(ClassIDType.AssetBundle, true, false);
                 }
 
+                var inputIsFolder = Directory.Exists(o.Input.FullName);
+                if (!inputIsFolder && !o.Input.Exists)
+                {
+                    Logger.Error($"Input path \"{o.Input.FullName}\" does not exist");
+                    return 1;
+                }
+
                 assetsManager.Silent = o.Silent;
                 assetsManager.Game = game;
                 assetsManager.SpecifyUnityVersion = o.UnityVersion;
@@ -148,8 +158,13 @@ namespace AssetStudio.CLI
                 }
 
                 Logger.Info("Scanning for files...");
-                var files = o.Input.Attributes.HasFlag(FileAttributes.Directory) ? AssetsManager.ListFilesToLoad(o.Input.FullName).OrderBy(x => x.Length).ToArray() : new string[] { o.Input.FullName };
+                var files = inputIsFolder ? AssetsManager.ListFilesToLoad(o.Input.FullName).OrderBy(x => x.Length).ToArray() : new string[] { o.Input.FullName };
                 Logger.Info($"Found {files.Length} files");
+                if (files.Length == 0)
+                {
+                    Logger.Error($"No files to load in \"{o.Input.FullName}\"");
+                    return 1;
+                }
 
                 if (o.MapOp.HasFlag(MapOpType.CABMap))
                 {
@@ -203,7 +218,9 @@ namespace AssetStudio.CLI
             catch (Exception e)
             {
                 Console.WriteLine(e);
+                return 1;
             }
+            return 0;
         }
     }
 }
