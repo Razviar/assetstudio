@@ -2,24 +2,41 @@
 
 **Current version:** see the [VERSION](VERSION) file or the [Releases](https://github.com/Razviar/assetstudio/releases) page.
 
-A Unity asset extraction tool supporting Unity 2.x through Unity 6 with multi-threaded loading and export capabilities.
+A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for browsing and a command-line tool for batch work. Loading and export are multi-threaded.
 
-**Latest improvements:**
+## What's new
 
-- ✅ Fixed parallel loading with duplicate CAB files (v2.4.0)
-- ✅ Fixed Unity 6000 texture loading (v2.3.2)
-- ✅ Multi-threaded parallel export for faster processing (v2.2.0)
-- ✅ Thread-safety improvements (v2.2.1)
-- ✅ Unity 6 TypeTree deserialization enhancements (v2.3.1)
+**2.5.0**
+
+- Shader export lists each sub program's constant buffers, parameters and bindings before its code, so the decompiled `cb0[78]` can be read as `unity_MatrixVP` ([#23](https://github.com/Razviar/assetstudio/pull/23)).
+
+**2.4.2** (the first release with signed binaries)
+
+- Shaders from Unity 6 player builds export with their programs. Before, some failed with errors and the rest had no programs ([#22](https://github.com/Razviar/assetstudio/pull/22)).
+- `[SerializeReference]` data is read in JSON and Dump exports ([#21](https://github.com/Razviar/assetstudio/pull/21)).
+- Texture formats follow Unity's numbering from 66 up, so ASTC HDR, RG32, RGB48 and RGBA64 textures decode as the right format, and the eight `*_SIGNED` formats decode ([#19](https://github.com/Razviar/assetstudio/pull/19)).
+- CLI:
+  - exits with code 1 when it fails;
+  - takes several `--names` / `--containers` values;
+  - `--export_type JSON` writes a MonoBehaviour's full type-tree data ([#18](https://github.com/Razviar/assetstudio/pull/18)).
+- Unity 6 Renderer and Shader objects parse, and Switch textures are unswizzled ([#17](https://github.com/Razviar/assetstudio/pull/17)).
+- Fixes to parallel loading and export, and to the GUI options kept across updates (#6, #12 to #16).
+
+Older changes are on the [Releases](https://github.com/Razviar/assetstudio/releases) page.
 
 ## Download
 
-Get the latest compiled releases from the [Releases](https://github.com/Razviar/assetstudio/releases) page.
+Get the latest build from the [Releases](https://github.com/Razviar/assetstudio/releases) page. There are two packages; pick the one for the .NET Desktop Runtime you have:
 
-The release package contains both:
+- **AssetStudio-net10.0-win.zip** (recommended): needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+- **AssetStudio-net8.0-win.zip**: needs the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0). .NET 8 support ended on 10 November 2026, so use the .NET 10 package if you can.
 
-- **AssetStudio.GUI.exe**: Graphical interface version
-- **AssetStudio.CLI.exe**: Command-line version for automation
+Each package holds both programs:
+
+- **AssetStudio.GUI.exe**: the graphical interface.
+- **AssetStudio.CLI.exe**: the command-line version, for automation.
+
+Since 2.4.2, AssetStudio's own executables and DLLs are code-signed by **DOTGG PTY LTD**. To check a download, run `Get-AuthenticodeSignature .\AssetStudio.GUI.exe` in PowerShell: it should say `Valid`. The third-party DLLs in the package are shipped as their authors built them.
 
 ## Project History
 
@@ -29,43 +46,95 @@ This project has evolved through several iterations:
 2. **Fork**: [RazTools/Studio](https://github.com/RazTools/Studio) - Enhanced version with additional features
 3. **Current**: Both upstream projects have paused active development, so we continue maintaining and updating this fork independently
 
-Note: Requires Internet connection to fetch asset_index jsons.
+Only one feature needs an Internet connection: downloading a Genshin Impact asset_index in the GUI, which comes from [gi-asset-indexes](https://github.com/14eyes/gi-asset-indexes) on GitHub.
 
 ## Features
 
+### What it exports
+
+With the default export type (`Convert`):
+
+| Asset | Exported as |
+|---|---|
+| Texture2D, Sprite | PNG (default), JPEG, BMP or TGA |
+| AudioClip | WAV (through FMOD) |
+| Mesh | OBJ |
+| GameObject, Animator | FBX, with its meshes, materials, textures and (optionally) animations |
+| AnimationClip | `.anim` |
+| Shader | `.shader` text, with decompiled DX11 programs |
+| MonoBehaviour, Material | JSON |
+| TextAsset | `.txt` (the raw bytes) |
+| Font | TTF or OTF |
+| VideoClip, MovieTexture, other types | raw data |
+
+`--export_type Dump` writes Unity's type-tree text, `JSON` writes the type tree as JSON, and `Raw` writes each object's bytes.
+
+### Unity version support
+
+**Supported versions**: Unity 2.x through Unity 6 (6000.0 to 6000.4 and later).
+
+- Unity 6 bundles, assets, textures, meshes, renderers and shaders all parse. Version strings use the 6000.x.y form.
+- Some games strip the Unity version from their files (the header says `0.0.0`). Give the real version with `--unity_version` (CLI) or **Options → Specify Unity version** (GUI). In the GUI, a dialog asks for it when such a file is loaded, and the answer applies to the rest of the batch.
+
+### Textures
+
+- Every Unity texture format decodes, except the legacy `ARGBFloat` and `RGBFloat`. That covers:
+  - DXT/BC1–BC7 and the Crunched variants;
+  - ETC, ETC2 and EAC;
+  - ASTC, LDR and HDR;
+  - PVRTC and ATC;
+  - the 8- to 32-bit-per-channel formats, including RG32, RGB48, RGBA64 and the `*_SIGNED` formats.
+- A signed value s is written as s + 128, so 0 becomes mid-grey.
+- Switch textures are unswizzled. Textures swizzled for other consoles are not.
+
+### Shaders
+
+- A shader exports as ShaderLab text with its properties, passes and states, and its programs.
+- DX11 programs are decompiled to HLSL.
+- Each sub program starts with its parameter listing (`ConstBuffer "$Globals" 2112`, `Matrix 1248 [unity_MatrixVP]`, `BindCB "$Globals" 0`, `SetTexture 0 [_MainTex] 2D 0`). Offsets are in bytes and a register is 16 bytes, so `cb0[78]` to `cb0[81]` is `unity_MatrixVP`.
+- Unity 6 player builds are supported (programs in `m_PlayerSubPrograms`, parameters in their own blob entries).
+
+### MonoBehaviours
+
+- MonoBehaviours export as JSON read through their type tree.
+- Some files carry no type trees (common in IL2CPP games). For those, give the folder of dummy DLLs with `--dummy_dlls` (CLI). The GUI asks for it with a "Select Assembly Folder" dialog the first time it needs one. Without them, the export logs a warning and writes only the object's name and script.
+- `[SerializeReference]` data is included (see the notes below).
+
 ### Performance
 
-- **Parallel Bundle Loading**: Multi-threaded bundle decompression significantly reduces load times for games with many asset bundles (2-8x faster on multi-core systems)
-- **Parallel Asset Export**: Multi-threaded export engine utilizing all CPU cores for 2-8x faster export speeds
-- Optimized for batch processing large asset collections
-- Thread-safe file operations prevent data corruption
-
-### Unity Version Support
-
-**Supported Versions**: Unity 2.x through Unity 6 (all 6000.x versions including 6000.0 - 6000.4+)
-
-#### Unity 6 Support (Added November 2025)
-
-- Full support for Unity 6000.0.x - 6000.4.x series (Unity 6 / Unity 6.1 / Unity 6.2 / Unity 6.3 / Unity 6.4)
-- Version parsing handles new 6000.x.y format (replaces year-based 2023.x naming)
-- Texture serialization updated for Unity 2023.2+ format changes (removed `m_ForcedFallbackFormat` and `m_DownscaleFallback` fields)
-- Bundle loading, asset enumeration, and texture decoding all functional
-- Known limitation: Some platform-specific texture compression formats may not decode correctly
-
-### User Experience
-
-- **Interactive Version Prompt**: Automatic dialog for stripped Unity versions - no more error floods
-- Version input applies globally to all subsequent files in batch operations
+- **Parallel bundle loading**: bundles are decompressed on several threads, which shortens load times for games with many bundles.
+- **Parallel export**: assets are exported on all CPU cores.
+- Each exported file gets its own name, so parallel exports never overwrite one another.
 
 ---
 
-How to use:
+## How to use
 
-Check the tutorial [here](https://gist.github.com/Modder4869/0f5371f8879607eb95b8e63badca227e) (Thanks to Modder4869 for the tutorial)
+There is a GUI tutorial [here](https://gist.github.com/Modder4869/0f5371f8879607eb95b8e63badca227e) (thanks to Modder4869).
 
----
+CLI examples:
 
-CLI Version:
+```powershell
+# Every texture in a folder of bundles, as PNG
+AssetStudio.CLI.exe "D:\Game\StreamingAssets" "D:\Out" --game Normal --types Texture2D
+
+# A game whose files say 0.0.0: give the Unity version
+AssetStudio.CLI.exe "D:\Game\aa" "D:\Out" --game Normal --unity_version 6000.0.58f2 --types Sprite Texture2D
+
+# One MonoBehaviour by name, as JSON, quiet log, with IL2CPP dummy DLLs
+AssetStudio.CLI.exe "D:\Game\data.bundle" "D:\Out" --game Normal --types MonoBehaviour --names "^Title Shared Data$" --export_type JSON --dummy_dlls "D:\Game\DummyDll" --logger_flags Warning,Error
+```
+
+The CLI exits with code **0** when it ran, and **1** when it could not:
+- a bad argument;
+- an unknown `--game` or `--key_index`;
+- a `--types` value that is not a class type;
+- an input path that does not exist, or holds no files;
+- an unexpected error.
+
+A single asset that fails to export is logged as an error and does not change the exit code.
+
+CLI options (`--game` and `--key_index` list their values in `--help`):
 
 ```
 Description:
@@ -109,6 +178,22 @@ NOTES:
 - games that strip the Unity version from their bundles (the header says 0.0.0, e.g. Marvel Snap) need the version given with --unity_version (CLI) or the "Specify Unity version" box in the Options menu (GUI).
 - a MonoBehaviour's [SerializeReference] fields hold ids, and the objects they point to are in its "references" block, written as UnityPy reads it: {"version": 2, "RefIds": [{"rid", "type": {"class", "ns", "asm"}, "data"}, ...]}. A null reference has no "data". Files from Unity 2019.3 to 2021.1 (registry version 1) come out in the same shape, rid being the entry's index.
 ```
+
+---
+
+## Building from source
+
+You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0); it builds the .NET 8 target too.
+
+```powershell
+dotnet build AssetStudio.sln -c Release
+dotnet test AssetStudio.Tests/AssetStudio.Tests.csproj -c Release
+```
+
+- Both programs build into `AssetStudio.GUI/bin/Release/net10.0-windows/` (and `net8.0-windows/`). The CLI is copied next to the GUI.
+- The native FBX library is prebuilt in `AssetStudio.GUI/Libraries`.
+- The version comes from the `VERSION` file.
+- How releases are made and signed is in [RELEASE.md](RELEASE.md). Unity 6 format notes are in [UNITY_6000_FIXES.md](UNITY_6000_FIXES.md).
 
 ---
 
