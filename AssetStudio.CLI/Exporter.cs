@@ -22,7 +22,7 @@ namespace AssetStudio.CLI
                     return false;
                 using (image)
                 {
-                    using (var file = File.OpenWrite(exportFullPath))
+                    using (var file = File.Create(exportFullPath))
                     {
                         image.WriteToStream(file, type);
                     }
@@ -279,7 +279,7 @@ namespace AssetStudio.CLI
             {
                 using (image)
                 {
-                    using (var file = File.OpenWrite(exportFullPath))
+                    using (var file = File.Create(exportFullPath))
                     {
                         image.WriteToStream(file, type);
                     }
@@ -297,49 +297,20 @@ namespace AssetStudio.CLI
             return true;
         }
 
+        // Reserves the output path (exports run in parallel): see ExportPaths
         private static bool TryExportFile(string dir, AssetItem item, string extension, out string fullPath)
         {
-            var fileName = FixFileName(item.Text);
-            fullPath = Path.Combine(dir, $"{fileName}{extension}");
-            if (!File.Exists(fullPath))
+            if (!ExportPaths.TryReserve(dir, FixFileName(item.Text), extension, Properties.Settings.Default.allowDuplicates, out fullPath))
             {
-                Directory.CreateDirectory(dir);
-                return true;
+                return false;
             }
-            if (Properties.Settings.Default.allowDuplicates)
-            {
-                for (int i = 0; ; i++)
-                {
-                    fullPath = Path.Combine(dir, $"{fileName} ({i}){extension}");
-                    if (!File.Exists(fullPath))
-                    {
-                        return true;
-                    }
-                }
-            }
-            return false;
+            Directory.CreateDirectory(dir);
+            return true;
         }
 
         private static bool TryExportFolder(string dir, AssetItem item, out string fullPath)
         {
-            var fileName = FixFileName(item.Text);
-            fullPath = Path.Combine(dir, fileName);
-            if (!Directory.Exists(fullPath))
-            {
-                return true;
-            }
-            if (Properties.Settings.Default.allowDuplicates)
-            {
-                for (int i = 0; ; i++)
-                {
-                    fullPath = Path.Combine(dir, $"{fileName} ({i})");
-                    if (!Directory.Exists(fullPath))
-                    {
-                        return true;
-                    }
-                }
-            }
-            return false;
+            return ExportPaths.TryReserve(dir, FixFileName(item.Text), "", Properties.Settings.Default.allowDuplicates, out fullPath);
         }
 
         public static bool ExportAnimationClip(AssetItem item, string exportPath)
@@ -356,7 +327,9 @@ namespace AssetStudio.CLI
 
         public static bool ExportAnimator(AssetItem item, string exportPath, List<AssetItem> animationList = null)
         {
-            if (!TryExportFolder(exportPath, item, out var exportFullPath))
+            // The CLI writes name.fbx next to the others: check that file, not a folder called name
+            // (same-named Animators used to overwrite each other)
+            if (!TryExportFile(exportPath, item, ".fbx", out var exportFullPath))
                 return false;
 
             var m_Animator = (Animator)item.Asset;

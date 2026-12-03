@@ -84,6 +84,8 @@ namespace AssetStudio.GUI
         public MainForm()
         {
             Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
+            // Loading and exporting run on thread-pool threads too: give them the same number format
+            CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             InitializeComponent();
             Text = $"Studio v{Application.ProductVersion}";
             InitializeExportOptions();

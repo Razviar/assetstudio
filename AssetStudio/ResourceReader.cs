@@ -90,7 +90,7 @@ namespace AssetStudio
             lock (binaryReader.BaseStream)  // objects of one file share this stream: lock the stream, not the reader
             {
                 binaryReader.BaseStream.Position = offset;
-                using (var writer = File.OpenWrite(path))
+                using (var writer = File.Create(path))
                 {
                     binaryReader.BaseStream.CopyTo(writer, size);
                 }

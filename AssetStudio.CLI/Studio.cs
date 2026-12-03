@@ -374,7 +374,7 @@ namespace AssetStudio.CLI
                 MaxDegreeOfParallelism = Environment.ProcessorCount
             };
 
-            Parallel.ForEach(toExportAssets, parallelOptions, asset =>
+            string ExportPathOf(AssetItem asset)
             {
                 string exportPath;
                 switch (assetGroupOption)
@@ -406,38 +406,53 @@ namespace AssetStudio.CLI
                         exportPath = savePath;
                         break;
                 }
-                exportPath += Path.DirectorySeparatorChar;
+                return exportPath + Path.DirectorySeparatorChar;
+            }
 
-                var current = Interlocked.Increment(ref currentIndex);
-                Logger.Info($"[{current}/{toExportCount}] Exporting {asset.TypeString}: {asset.Text}");
+            ExportPaths.Reset();
+            // Assets that would get the same file name export one after another, in list order,
+            // so the same asset gets the plain name (or " (1)") on every run; assets with
+            // different names still export in parallel.
+            var sameNameGroups = toExportAssets
+                .Select(asset => (asset, exportPath: ExportPathOf(asset)))
+                .GroupBy(x => x.exportPath + "|" + FixFileName(x.asset.Text), StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
-                try
+            Parallel.ForEach(sameNameGroups, parallelOptions, group =>
+            {
+                foreach (var (asset, exportPath) in group)
                 {
-                    bool exported = false;
-                    switch (exportType)
-                    {
-                        case ExportType.Raw:
-                            exported = ExportRawFile(asset, exportPath);
-                            break;
-                        case ExportType.Dump:
-                            exported = ExportDumpFile(asset, exportPath);
-                            break;
-                        case ExportType.Convert:
-                            exported = ExportConvertFile(asset, exportPath, imageFormat);
-                            break;
-                        case ExportType.JSON:
-                            exported = ExportJSONFile(asset, exportPath);
-                            break;
-                    }
+                    var current = Interlocked.Increment(ref currentIndex);
+                    Logger.Info($"[{current}/{toExportCount}] Exporting {asset.TypeString}: {asset.Text}");
 
-                    if (exported)
+                    try
                     {
-                        Interlocked.Increment(ref exportedCount);
+                        bool exported = false;
+                        switch (exportType)
+                        {
+                            case ExportType.Raw:
+                                exported = ExportRawFile(asset, exportPath);
+                                break;
+                            case ExportType.Dump:
+                                exported = ExportDumpFile(asset, exportPath);
+                                break;
+                            case ExportType.Convert:
+                                exported = ExportConvertFile(asset, exportPath, imageFormat);
+                                break;
+                            case ExportType.JSON:
+                                exported = ExportJSONFile(asset, exportPath);
+                                break;
+                        }
+
+                        if (exported)
+                        {
+                            Interlocked.Increment(ref exportedCount);
+                        }
                     }
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error($"Export {asset.Type}:{asset.Text} error\r\n{ex.Message}\r\n{ex.StackTrace}");
+                    catch (Exception ex)
+                    {
+                        Logger.Error($"Export {asset.Type}:{asset.Text} error\r\n{ex.Message}\r\n{ex.StackTrace}");
+                    }
                 }
             });
 
