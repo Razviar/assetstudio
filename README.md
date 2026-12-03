@@ -78,25 +78,25 @@ Arguments:
   <output_path>  Output folder.
 
 Options:
-  --silent                                            Hide log messages.
-  --logger_flags <Verbose|Debug|Info|etc..>           Flags to control toggle log events. [default: Debug|Info|Warning|Error]
-  --types <Texture2D|Shader:Parse|Sprite:Both|etc..>  Specify unity class type(s)
-  --names <names>                                     Specify name regex filter(s).
-  --containers <containers>                           Specify container regex filter(s).
-  --game <see --help> (REQUIRED)                      Specify Game.
-  --key_index <see --help>                            Specify key index. [default: 0]
-  --map_op <All|AssetMap|Both|CABMap|Load|None>       Specify which map to build. [default: None]
-  --map_type <JSON|MessagePack|None|XML>              AssetMap output type. [default: XML]
-  --map_name <map_name>                               Specify AssetMap file name. [default: assets_map]
-  --unity_version <unity_version>                     Specify Unity version.
-  --group_assets <ByContainer|BySource|ByType|None>   Specify how exported assets should be grouped. [default: ByType]
-  --export_type <Convert|Dump|JSON|Raw>               Specify how assets should be exported. [default: Convert]
-  --image_format <Bmp|Jpeg|Png|Tga>                   Specify texture export format for Texture2D and Sprite assets (Png, Jpeg, Bmp, Tga). [default: Png]
-  --key <key>                                         XOR key to decrypt MiHoYoBinData.
-  --ai_file <ai_file>                                 Specify asset_index json file path (to recover GI containers).
-  --dummy_dlls <dummy_dlls>                           Specify DummyDll path.
-  --version                                           Show version information
-  -?, -h, --help                                      Show help and usage information
+  --silent                                               Hide log messages.
+  --logger_flags <Verbose,Debug,Info,Warning,Error,All>  Log events to show. Give several as separate values or joined with ',' or '|'. [default: Debug|Info|Warning|Error]
+  --types <Texture2D|Shader:Parse|Sprite:Both|etc..>     Specify unity class type(s)
+  --names <names>                                        Name regex filter(s), case-insensitive, matching anywhere in the name. Each value is a regex, or a file with one regex per line.
+  --containers <containers>                              Container regex filter(s), case-insensitive, matching anywhere in the container. Each value is a regex, or a file with one regex per line.
+  --game <see --help> (REQUIRED)                         Specify Game.
+  --key_index <see --help>                               Specify key index. [default: 0]
+  --map_op <All|AssetMap|Both|CABMap|Load|None>          Specify which map to build. [default: None]
+  --map_type <JSON|MessagePack|None|XML>                 AssetMap output type. [default: XML]
+  --map_name <map_name>                                  Specify AssetMap file name. [default: assets_map]
+  --unity_version <unity_version>                        Specify Unity version.
+  --group_assets <ByContainer|BySource|ByType|None>      Specify how exported assets should be grouped. [default: ByType]
+  --export_type <Convert|Dump|JSON|Raw>                  Specify how assets should be exported. [default: Convert]
+  --image_format <Bmp|Jpeg|Png|Tga>                      Specify texture export format for Texture2D and Sprite assets (Png, Jpeg, Bmp, Tga). [default: Png]
+  --key <key>                                            XOR key to decrypt MiHoYoBinData.
+  --ai_file <ai_file>                                    Specify asset_index json file path (to recover GI containers).
+  --dummy_dlls <dummy_dlls>                              Specify DummyDll path.
+  --version                                              Show version information
+  -?, -h, --help                                         Show help and usage information
 ```
 
 ---

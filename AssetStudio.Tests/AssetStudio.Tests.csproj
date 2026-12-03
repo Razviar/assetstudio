@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- -windows because AssetStudio.CLI targets it; CI runs the tests on windows-latest -->
+    <TargetFramework>net10.0-windows</TargetFramework>
     <LangVersion>latest</LangVersion>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -13,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="..\AssetStudio\AssetStudio.csproj" />
     <ProjectReference Include="..\AssetStudio.Utility\AssetStudio.Utility.csproj" />
+    <ProjectReference Include="..\AssetStudio.CLI\AssetStudio.CLI.csproj" />
   </ItemGroup>
 </Project>
