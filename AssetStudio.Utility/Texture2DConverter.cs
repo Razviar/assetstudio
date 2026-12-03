@@ -106,8 +106,7 @@ namespace AssetStudio
                         SwapBytesForXbox(buff);
                         flag = DecodeRGB565(buff, bytes);
                         break;
-                    case TextureFormat.R16: //test pass
-                    case TextureFormat.R16_Alt: //test pass
+                    case TextureFormat.R16: //test pass (also the old R16_Alt, see Texture2D.ReadTextureFormat)
                         flag = DecodeR16(buff, bytes);
                         break;
                     case TextureFormat.DXT1: //test pass
@@ -258,6 +257,30 @@ namespace AssetStudio
                         break;
                     case TextureFormat.RGBA64: //test pass
                         flag = DecodeRGBA64(buff, bytes);
+                        break;
+                    case TextureFormat.R8_SIGNED:
+                        flag = DecodeSigned(buff, bytes, 1, 1);
+                        break;
+                    case TextureFormat.RG16_SIGNED:
+                        flag = DecodeSigned(buff, bytes, 1, 2);
+                        break;
+                    case TextureFormat.RGB24_SIGNED:
+                        flag = DecodeSigned(buff, bytes, 1, 3);
+                        break;
+                    case TextureFormat.RGBA32_SIGNED:
+                        flag = DecodeSigned(buff, bytes, 1, 4);
+                        break;
+                    case TextureFormat.R16_SIGNED:
+                        flag = DecodeSigned(buff, bytes, 2, 1);
+                        break;
+                    case TextureFormat.RG32_SIGNED:
+                        flag = DecodeSigned(buff, bytes, 2, 2);
+                        break;
+                    case TextureFormat.RGB48_SIGNED:
+                        flag = DecodeSigned(buff, bytes, 2, 3);
+                        break;
+                    case TextureFormat.RGBA64_SIGNED:
+                        flag = DecodeSigned(buff, bytes, 2, 4);
                         break;
                 }
             }
@@ -735,6 +758,37 @@ namespace AssetStudio
                 buff[i + 1] = DownScaleFrom16BitTo8Bit(BitConverter.ToUInt16(image_data, i * 2 + 2)); //g
                 buff[i + 2] = DownScaleFrom16BitTo8Bit(BitConverter.ToUInt16(image_data, i * 2));     //r
                 buff[i + 3] = DownScaleFrom16BitTo8Bit(BitConverter.ToUInt16(image_data, i * 2 + 6)); //a
+            }
+            return true;
+        }
+
+        // Signed (SNORM) R, RG, RGB and RGBA with 8 or 16 bits a channel. A signed value s is shown as s + 128 (16 bit:
+        // its high byte + 128), so -1 is 0, 0 is 128 and +1 is 255; missing channels are 0 and a missing alpha is 255.
+        private bool DecodeSigned(byte[] image_data, byte[] buff, int bytesPerChannel, int channels)
+        {
+            var size = m_Width * m_Height;
+            var pixelBytes = bytesPerChannel * channels;
+            if (image_data.Length < size * pixelBytes)
+            {
+                return false;
+            }
+            Span<byte> rgba = stackalloc byte[4];
+            for (var i = 0; i < size; i++)
+            {
+                rgba[0] = 0;
+                rgba[1] = 0;
+                rgba[2] = 0;
+                rgba[3] = 255;
+                for (var c = 0; c < channels; c++)
+                {
+                    var offset = i * pixelBytes + c * bytesPerChannel;
+                    var signed = bytesPerChannel == 1 ? (sbyte)image_data[offset] : (sbyte)image_data[offset + 1];
+                    rgba[c] = (byte)(signed + 128);
+                }
+                buff[i * 4] = rgba[2];     //b
+                buff[i * 4 + 1] = rgba[1]; //g
+                buff[i * 4 + 2] = rgba[0]; //r
+                buff[i * 4 + 3] = rgba[3]; //a
             }
             return true;
         }

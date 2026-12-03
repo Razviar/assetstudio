@@ -47,10 +47,10 @@ not differ between 2022.3 and 6000.5. `MeshRenderer` leaves its last field `m_En
   texture how it is swizzled.
 * When `m_PlatformBlob`'s length is larger than the bytes left in the object, the reader still rewinds 4 bytes as
   before, and now logs `Logger.Warning` with the texture's name and both numbers.
-* `TextureFormat` gets `RG16_SIGNED = 76` to `RGBA64_SIGNED = 82` (UnityPy's names and values). In this enum `R16_Alt`
-  sits at 66, so every later name is one higher than in Unity (`RGBA64` is 75 here and 74 in Unity). Unity's
-  `R8_SIGNED` is 75, the value this enum already gives `RGBA64`, so it is left out. The enum is not renumbered here,
-  see the last section.
+* `TextureFormat` uses Unity's values from 66 on: `ASTC_HDR_4x4 = 66` to `RGBA64 = 74`, and the signed formats
+  `R8_SIGNED = 75` to `RGBA64_SIGNED = 82`, which now decode (a signed value s is shown as s + 128). Until 2.4.2 an
+  `R16_Alt` (from the Genshin forks' `R16_2`) sat at 66 and moved 66-74 one up. `Texture2D.ReadTextureFormat` still
+  reads files of miHoYo games, and files from before Unity 2019.1, with those old numbers (66 is R16 there).
 
 ## Switch textures
 
@@ -166,7 +166,5 @@ thread, so previewing a shader with thousands of programs takes as long as expor
 ## Not done, known limits
 
 * The 8 Shader errors and the missing `Program` sections described here before are fixed on branch
-  `fix/player-shader-programs`, see "Shader export" below. What is still not written: the parameter entries.
-* `R16_Alt` shifts `ASTC_HDR_*`, `RG32`, `RGB48` and `RGBA64` one up against Unity, so those formats are decoded as
-  the neighbouring format; fixing it means renumbering the enum and checking every user of those values.
+  `fix/player-shader-programs`, see "Shader export" above. What is still not written: the parameter entries.
 * UnityPy only deswizzles with more than one GOB per block; this port, like AssetStudioMod, also accepts 1.
