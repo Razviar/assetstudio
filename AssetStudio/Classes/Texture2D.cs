@@ -269,9 +269,9 @@ namespace AssetStudio
         RG32,
         RGB48,
         RGBA64,
-        //signed formats, names and values as in Unity (RGBA64 above is 75 here, 74 in Unity, because R16_Alt takes 66)
-        R8_SIGNED = 75,
-        RG16_SIGNED,
+        //signed formats, names and values as in Unity. Unity's R8_SIGNED is 75, which this enum gives to RGBA64
+        //(R16_Alt at 66 moves ASTC_HDR_4x4 to RGBA64 one up from Unity's 66-74), so R8_SIGNED is left out.
+        RG16_SIGNED = 76,
         RGB24_SIGNED,
         RGBA32_SIGNED,
         R16_SIGNED,

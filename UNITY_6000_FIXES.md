@@ -47,9 +47,10 @@ not differ between 2022.3 and 6000.5. `MeshRenderer` leaves its last field `m_En
   texture how it is swizzled.
 * When `m_PlatformBlob`'s length is larger than the bytes left in the object, the reader still rewinds 4 bytes as
   before, and now logs `Logger.Warning` with the texture's name and both numbers.
-* `TextureFormat` gets `R8_SIGNED = 75` to `RGBA64_SIGNED = 82` (UnityPy's names and values). In this enum `R16_Alt`
-  sits at 66, so every later name is one higher than in Unity (`RGBA64` is 75 here and 74 in Unity); `R8_SIGNED = 75`
-  therefore has the same value as `RGBA64`. The enum is not renumbered here, see the last section.
+* `TextureFormat` gets `RG16_SIGNED = 76` to `RGBA64_SIGNED = 82` (UnityPy's names and values). In this enum `R16_Alt`
+  sits at 66, so every later name is one higher than in Unity (`RGBA64` is 75 here and 74 in Unity). Unity's
+  `R8_SIGNED` is 75, the value this enum already gives `RGBA64`, so it is left out. The enum is not renumbered here,
+  see the last section.
 
 ## Switch textures
 
