@@ -543,7 +543,7 @@ namespace AssetStudio.GUI
                     MaxDegreeOfParallelism = Environment.ProcessorCount
                 };
 
-                Parallel.ForEach(toExportAssets, parallelOptions, asset =>
+                string ExportPathOf(AssetItem asset)
                 {
                     string exportPath;
                     switch ((AssetGroupOption)Properties.Settings.Default.assetGroupOption)
@@ -575,41 +575,56 @@ namespace AssetStudio.GUI
                             exportPath = savePath;
                             break;
                     }
-                    exportPath += Path.DirectorySeparatorChar;
+                    return exportPath + Path.DirectorySeparatorChar;
+                }
 
-                    var currentCount = Interlocked.Increment(ref i);
-                    StatusStripUpdate($"[{currentCount}/{toExportCount}] Exporting {asset.TypeString}: {asset.Text}");
+                ExportPaths.Reset();
+                // Assets that would get the same file name export one after another, in list order,
+                // so the same asset gets the plain name (or " (1)") on every run; assets with
+                // different names still export in parallel.
+                var sameNameGroups = toExportAssets
+                    .Select(asset => (asset, exportPath: ExportPathOf(asset)))
+                    .GroupBy(x => x.exportPath + "|" + FixFileName(x.asset.Text), StringComparer.OrdinalIgnoreCase)
+                    .ToList();
 
-                    try
+                Parallel.ForEach(sameNameGroups, parallelOptions, group =>
+                {
+                    foreach (var (asset, exportPath) in group)
                     {
-                        bool exported = false;
-                        switch (exportType)
+                        var currentCount = Interlocked.Increment(ref i);
+                        StatusStripUpdate($"[{currentCount}/{toExportCount}] Exporting {asset.TypeString}: {asset.Text}");
+
+                        try
                         {
-                            case ExportType.Raw:
-                                exported = ExportRawFile(asset, exportPath);
-                                break;
-                            case ExportType.Dump:
-                                exported = ExportDumpFile(asset, exportPath);
-                                break;
-                            case ExportType.Convert:
-                                exported = ExportConvertFile(asset, exportPath);
-                                break;
-                            case ExportType.JSON:
-                                exported = ExportJSONFile(asset, exportPath);
-                                break;
+                            bool exported = false;
+                            switch (exportType)
+                            {
+                                case ExportType.Raw:
+                                    exported = ExportRawFile(asset, exportPath);
+                                    break;
+                                case ExportType.Dump:
+                                    exported = ExportDumpFile(asset, exportPath);
+                                    break;
+                                case ExportType.Convert:
+                                    exported = ExportConvertFile(asset, exportPath);
+                                    break;
+                                case ExportType.JSON:
+                                    exported = ExportJSONFile(asset, exportPath);
+                                    break;
+                            }
+
+                            if (exported)
+                            {
+                                Interlocked.Increment(ref exportedCount);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Logger.Error($"Export {asset.Type}:{asset.Text} error\r\n{ex.Message}\r\n{ex.StackTrace}");
                         }
 
-                        if (exported)
-                        {
-                            Interlocked.Increment(ref exportedCount);
-                        }
+                        Progress.Report(currentCount, toExportCount);
                     }
-                    catch (Exception ex)
-                    {
-                        Logger.Error($"Export {asset.Type}:{asset.Text} error\r\n{ex.Message}\r\n{ex.StackTrace}");
-                    }
-
-                    Progress.Report(currentCount, toExportCount);
                 });
 
                 var statusText = exportedCount == 0 ? "Nothing exported." : $"Finished exporting {exportedCount} assets.";
