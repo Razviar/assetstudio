@@ -90,7 +90,7 @@ namespace AssetStudio
             {
                 var m_MipsStripped = reader.ReadInt32();
             }
-            m_TextureFormat = (TextureFormat)reader.ReadInt32();
+            m_TextureFormat = ReadTextureFormat(reader.ReadInt32(), version, reader.Game.Type);
             if (version[0] < 5 || (version[0] == 5 && version[1] < 2)) //5.2 down
             {
                 m_MipMap = reader.ReadBoolean();
@@ -194,6 +194,23 @@ namespace AssetStudio
             }
             image_data = resourceReader;
         }
+
+        /// <summary>
+        /// The serialized m_TextureFormat as a <see cref="TextureFormat"/>. The fork line this code comes from
+        /// (the Genshin AssetStudio forks, then RazTools/Studio) had an R16 variant at 66 ("R16_2", later "R16_Alt"),
+        /// which miHoYo's engine writes, and numbered Unity's ASTC_HDR_4x4 to RGBA64 (66-74) one higher. Files of
+        /// miHoYo games, and files from before Unity 2019.1 (which has no format 66), are still read that way;
+        /// every other file gets Unity's numbers.
+        /// </summary>
+        public static TextureFormat ReadTextureFormat(int value, int[] version, GameType game)
+        {
+            var legacyNumbering = game.IsMhyGroup() || (version[0] > 0 && version[0] < 2019);
+            if (legacyNumbering && value >= 66 && value <= 75)
+            {
+                return value == 66 ? TextureFormat.R16 : (TextureFormat)(value - 1);
+            }
+            return (TextureFormat)value;
+        }
     }
 
     public enum TextureFormat
@@ -259,24 +276,23 @@ namespace AssetStudio
         R8,
         ETC_RGB4Crunched,
         ETC2_RGBA8Crunched,
-        R16_Alt,
-        ASTC_HDR_4x4,
-        ASTC_HDR_5x5,
-        ASTC_HDR_6x6,
-        ASTC_HDR_8x8,
-        ASTC_HDR_10x10,
-        ASTC_HDR_12x12,
-        RG32,
-        RGB48,
-        RGBA64,
-        //signed formats, names and values as in Unity. Unity's R8_SIGNED is 75, which this enum gives to RGBA64
-        //(R16_Alt at 66 moves ASTC_HDR_4x4 to RGBA64 one up from Unity's 66-74), so R8_SIGNED is left out.
+        //from here on the values are Unity's (66 and up were one higher here until 2.4.2, see Texture2D.ReadTextureFormat)
+        ASTC_HDR_4x4 = 66, //Unity 2019.1
+        ASTC_HDR_5x5 = 67,
+        ASTC_HDR_6x6 = 68,
+        ASTC_HDR_8x8 = 69,
+        ASTC_HDR_10x10 = 70,
+        ASTC_HDR_12x12 = 71,
+        RG32 = 72, //Unity 2020.2
+        RGB48 = 73,
+        RGBA64 = 74,
+        R8_SIGNED = 75, //Unity 2023.2
         RG16_SIGNED = 76,
-        RGB24_SIGNED,
-        RGBA32_SIGNED,
-        R16_SIGNED,
-        RG32_SIGNED,
-        RGB48_SIGNED,
-        RGBA64_SIGNED
+        RGB24_SIGNED = 77,
+        RGBA32_SIGNED = 78,
+        R16_SIGNED = 79,
+        RG32_SIGNED = 80,
+        RGB48_SIGNED = 81,
+        RGBA64_SIGNED = 82
     }
 }
