@@ -14,6 +14,9 @@
     <PackageReference Include="ZstdSharp.Port" Version="0.7.2" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="AssetStudio.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <None Update="Keys.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
