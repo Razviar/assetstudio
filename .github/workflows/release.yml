@@ -7,12 +7,27 @@ on:
 
 permissions:
     contents: write # Required for creating releases
+    id-token: write # Required for signing in to Azure (OIDC) to sign the binaries
 
 jobs:
     build:
         runs-on: windows-latest
+        # The Azure identity that signs trusts this repo's "release" environment only
+        # (federated credential subject repo:Razviar/assetstudio:environment:release).
+        environment: release
 
         steps:
+            - name: Check code signing is set up
+              run: |
+                  if (-not $env:CLIENT_ID -or -not $env:TENANT_ID) {
+                    Write-Host "::error title=Code signing is not set up::The repo variables AZURE_SIGNING_CLIENT_ID and AZURE_TENANT_ID must be set (Settings > Secrets and variables > Actions > Variables). See RELEASE.md, 'Code signing'."
+                    exit 1
+                  }
+              shell: pwsh
+              env:
+                  CLIENT_ID: ${{ vars.AZURE_SIGNING_CLIENT_ID }}
+                  TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+
             - name: Checkout code
               uses: actions/checkout@v4
 
@@ -59,27 +74,85 @@ jobs:
             - name: Build GUI (net10.0-windows)
               run: dotnet build AssetStudio.GUI/AssetStudio.GUI.csproj -c Release -f net10.0-windows --no-restore
 
-            - name: Prepare .NET 8 Release Package
+            - name: Copy release files
               run: |
-                  mkdir release-net8
-                  Get-ChildItem "AssetStudio.GUI/bin/Release/net8.0-windows" -Recurse | Where-Object { $_.Extension -ne ".pdb" } | ForEach-Object {
-                    $dest = $_.FullName.Replace((Resolve-Path "AssetStudio.GUI/bin/Release/net8.0-windows").Path, (Resolve-Path "release-net8").Path)
-                    $destDir = Split-Path $dest -Parent
-                    if (!(Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }
-                    Copy-Item $_.FullName -Destination $dest -Force
+                  foreach ($tfm in "net8.0-windows", "net10.0-windows") {
+                    $src = (Resolve-Path "AssetStudio.GUI/bin/Release/$tfm").Path
+                    $dst = (New-Item -ItemType Directory -Path "release-$($tfm.Split('.')[0])" -Force).FullName
+                    Get-ChildItem $src -Recurse -File | Where-Object { $_.Extension -ne ".pdb" } | ForEach-Object {
+                      $dest = $_.FullName.Replace($src, $dst)
+                      New-Item -ItemType Directory -Path (Split-Path $dest -Parent) -Force | Out-Null
+                      Copy-Item $_.FullName -Destination $dest -Force
+                    }
                   }
-                  Compress-Archive -Path "release-net8/*" -DestinationPath "AssetStudio-net8.0-win.zip"
               shell: pwsh
 
-            - name: Prepare .NET 10 Release Package
+            # Only this repo's own binaries are signed: AssetStudio*.exe/.dll and the
+            # FBX native library. Third-party DLLs (OpenTK, Mono.Cecil, fmod, acl,
+            # HLSLDecompiler, Texture2DDecoder*, ...) keep their own signatures or none.
+            - name: List files to sign
               run: |
-                  mkdir release-net10
-                  Get-ChildItem "AssetStudio.GUI/bin/Release/net10.0-windows" -Recurse | Where-Object { $_.Extension -ne ".pdb" } | ForEach-Object {
-                    $dest = $_.FullName.Replace((Resolve-Path "AssetStudio.GUI/bin/Release/net10.0-windows").Path, (Resolve-Path "release-net10").Path)
-                    $destDir = Split-Path $dest -Parent
-                    if (!(Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }
-                    Copy-Item $_.FullName -Destination $dest -Force
+                  $files = foreach ($dir in "release-net8", "release-net10") {
+                    Get-ChildItem $dir -File | Where-Object { $_.Name -like "AssetStudio*.exe" -or $_.Name -like "AssetStudio*.dll" }
+                    Get-ChildItem "$dir/x64/AssetStudio.FBXNative.dll", "$dir/x86/AssetStudio.FBXNative.dll" -ErrorAction SilentlyContinue
                   }
+                  foreach ($dir in "release-net8", "release-net10") {
+                    foreach ($exe in "AssetStudio.CLI.exe", "AssetStudio.GUI.exe") {
+                      if (-not ($files.FullName -contains (Join-Path (Resolve-Path $dir).Path $exe))) {
+                        Write-Host "::error title=Missing binary::$dir/$exe was not built"
+                        exit 1
+                      }
+                    }
+                  }
+                  $root = (Resolve-Path .).Path
+                  $files.FullName | ForEach-Object { $_.Substring($root.Length + 1) } | Set-Content -Path sign-files.txt
+                  Write-Host "$($files.Count) files to sign:"
+                  Get-Content sign-files.txt
+              shell: pwsh
+
+            - name: Sign in to Azure for code signing
+              uses: azure/login@v2
+              with:
+                  client-id: ${{ vars.AZURE_SIGNING_CLIENT_ID }}
+                  tenant-id: ${{ vars.AZURE_TENANT_ID }}
+                  allow-no-subscriptions: true
+
+            # Same Artifact Signing account and certificate profile as the other
+            # DOTGG Windows apps (publisher "DOTGG PTY LTD"). A failed signing fails the job.
+            - name: Sign binaries
+              uses: Azure/artifact-signing-action@v2
+              with:
+                  endpoint: https://neu.codesigning.azure.net/
+                  signing-account-name: dotgg-signing
+                  certificate-profile-name: dotgg-public
+                  files-catalog: ${{ github.workspace }}\sign-files.txt
+                  file-digest: SHA256
+                  timestamp-rfc3161: http://timestamp.acs.microsoft.com
+                  timestamp-digest: SHA256
+                  description: AssetStudio
+                  description-url: https://github.com/${{ github.repository }}
+                  exclude-environment-credential: true
+                  exclude-azure-cli-credential: false
+
+            - name: Check signatures
+              run: |
+                  $bad = 0
+                  foreach ($path in Get-Content sign-files.txt) {
+                    $sig = Get-AuthenticodeSignature -FilePath $path
+                    $subject = $sig.SignerCertificate.Subject
+                    if ($sig.Status -ne "Valid" -or $subject -notlike "*DOTGG PTY LTD*" -or -not $sig.TimeStamperCertificate) {
+                      Write-Host "::error title=Not signed::$path is $($sig.Status), signer '$subject', timestamped: $([bool]$sig.TimeStamperCertificate)"
+                      $bad++
+                    } else {
+                      Write-Host "OK $path"
+                    }
+                  }
+                  if ($bad) { exit 1 }
+              shell: pwsh
+
+            - name: Zip release packages
+              run: |
+                  Compress-Archive -Path "release-net8/*" -DestinationPath "AssetStudio-net8.0-win.zip"
                   Compress-Archive -Path "release-net10/*" -DestinationPath "AssetStudio-net10.0-win.zip"
               shell: pwsh
 
@@ -109,6 +182,8 @@ jobs:
                       Both packages contain:
                       - **AssetStudio.GUI.exe**: Visual interface for interactive use
                       - **AssetStudio.CLI.exe**: Command-line tool for automation and batch processing
+
+                      AssetStudio's own executables and DLLs are code-signed (publisher: DOTGG PTY LTD).
 
                       ### Unity Support
                       - Unity 2.x through Unity 6 (6000.0 - 6000.4+)
