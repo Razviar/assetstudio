@@ -113,17 +113,60 @@ and one with a short blob all decode as before).
 * Not checked on real data: Switch textures. The sample games are all StandaloneWindows64, so the deswizzler is covered
   by the round-trip tests only.
 
+## Shader export (`AssetStudio.Utility/ShaderConverter.cs`, branch `fix/player-shader-programs`)
+
+The Shader object parsed, but writing it as text failed for 8 of the 49 shader names in the sample, and the 41 files
+that were written had no `Program` sections.
+
+* The blob of sub programs is no longer read as a list of programs. Since 2021.3.10 / 2022.1.13 a player build keeps
+  two kinds of entries in it: code entries, named by `m_PlayerSubPrograms[tier][i].m_BlobIndex`, and parameter
+  entries (constant buffers and bindings), named by `m_ParameterBlobIndices[tier][i]`. A parameter entry starts with
+  the same version number as a program, then its constant buffer count, which read as a program type is GLLegacy to
+  GLCore41 for counts 1 to 7, then `$Globals` and its size where keywords were expected. Those were the "GL sub
+  programs" of the 8 errors; the sample has only D3D11 programs. An entry is now read when a sub program names it,
+  from its own segment and within its own offset and length, so a bad length cannot run on into the next entry.
+* Programs in `m_PlayerSubPrograms` are written as `Program "vp" { SubProgram "d3d11 " { Keywords { ... } "code" } }`,
+  the same as `m_SubPrograms`. The outer list is the hardware tier (Unity's UnityDataTools reads it so); `hw_tierNN`
+  is written only when more than one tier has programs. The sample fills tier 3 of 4.
+* A sub program that cannot be read (a length that does not fit its entry, an index outside the blob) is written as
+  a `// sub program N could not be read: ...` comment and logged with `Logger.Warning`; the rest of the shader is
+  written.
+* A platform the converter has no program types for (NaCl, Flash, PSM or a number past PS5NGGC) made the platform
+  lookup throw `NotSupportedException` and failed the shader; it is now skipped.
+* Floats are written with the invariant culture: property ranges and defaults, `Offset` and the stencil values. The CLI
+  and the GUI set en-US at startup, so their files already had dots; any other host on a culture with a decimal comma
+  got `Range(0,002, 0,05)`. `Int` properties (2021.1 and up) are written as `Integer`; they threw
+  `ArgumentOutOfRangeException` and failed the shader.
+* `ShaderProgram` takes the decompressed segments (`byte[][]`) and reads entries on request (`GetSubProgram`,
+  `ExportSubProgram`); its `m_SubPrograms` array and `Read` are gone. Nothing else in the solution used them.
+
+Checked on the 408 `top` bundles of the 6000.0.58f2 sample (108 Shader objects, 49 names), CLI `--types Shader`:
+
+* Before: 41 files, 8 errors. Now: 49 files, 0 errors, 0 warnings, 230 `Program` blocks with 28434 sub programs, none
+  unreadable, every one decompiled by HLSLDecompiler. 37 s; the largest file (`SecondDinner/UberFX`, 20832 programs)
+  is 66 MB.
+* With the `Program` blocks taken out, the 41 files written before are identical to the files from main.
+* Before the change, the layout was checked on the same data with a separate reader (Python, UnityPy for the type
+  tree): every entry is named by a code index or a parameter index, never both and never neither, and all 28427 code
+  entries and 2804 parameter entries parse to the exact end of their entry. A code entry is version, program type,
+  4 stats, keywords, code (aligned), source map and bind channels; a parameter entry is version, constant buffers
+  (name, size, parameters, structs) and the other bindings.
+* `ShaderConverterTests` (12 tests): player programs with parameter entries between them, several tiers, entries in
+  later segments, two platforms with their own blobs, an unknown platform, an unreadable entry and an index outside the
+  blob, a code length past the end of its entry, the `m_SubPrograms` path with tiers and local keywords, numbers under
+  de-DE, uk-UA and en-US, and an `Int` property. 10 of them fail on main; the other two (the `m_SubPrograms` path,
+  en-US) pass on both.
+
+Not written: the parameter entries and `m_CommonParameters`, that is the names of the constant buffers and their
+fields and the texture and buffer bindings. Nearly all DX11 code in the sample carries no reflection data (18 of the
+71803 constant buffers in the decompiled code have a name), so the code names its constant buffers `cb0`, `cb1`, ...
+and their fields by register. The GUI's preview converts on the UI
+thread, so previewing a shader with thousands of programs takes as long as exporting it.
+
 ## Not done, known limits
 
-* The 8 Shader errors left are not in the parse of the Shader object but in `AssetStudio.Utility/ShaderConverter.cs`
-  (`ShaderSubProgram`, line 1000, `ReadUInt8Array` with a negative length). It expects keywords and then the program
-  code after the 16-byte header of a sub program. That is right for the DX11 sub programs of the sample (the code
-  starts with `DXBC`), but not for the GL ones (GLES, GLES3, GLES31, GLES31AEP, GLCore32/41, GLLegacy): there the
-  bytes after the header are a constant-buffer list (`$Globals`, `UnityPerCamera`, ...), the parse mostly runs past
-  the end of the entry, and 16 entries of 8 shaders end in the negative length. The exported files have no `Program`
-  sections at all, because the converter prints only `m_SubPrograms`, which is empty in these player shaders (0 of
-  them against 28466 `m_PlayerSubPrograms` entries). Floats in properties are written with the current culture
-  (`Range(0,002, 0,05)`).
+* The 8 Shader errors and the missing `Program` sections described here before are fixed on branch
+  `fix/player-shader-programs`, see "Shader export" below. What is still not written: the parameter entries.
 * `R16_Alt` shifts `ASTC_HDR_*`, `RG32`, `RGB48` and `RGBA64` one up against Unity, so those formats are decoded as
   the neighbouring format; fixing it means renumbering the enum and checking every user of those values.
 * UnityPy only deswizzles with more than one GOB per block; this port, like AssetStudioMod, also accepts 1.

@@ -25,12 +25,8 @@ namespace AssetStudio
                 {
                     throw new IOException($"Lz4 decompression error, write {numWrite} bytes but expected {shader.decompressedSize} bytes");
                 }
-                using (var blobReader = new EndianBinaryReader(new MemoryStream(decompressedBytes), EndianType.LittleEndian))
-                {
-                    var program = new ShaderProgram(blobReader, shader);
-                    program.Read(blobReader, 0);
-                    return header + program.Export(Encoding.UTF8.GetString(shader.m_Script));
-                }
+                var program = new ShaderProgram(new[] { decompressedBytes }, shader);
+                return header + program.Export(Encoding.UTF8.GetString(shader.m_Script));
             }
 
             if (shader.compressedBlob != null) //5.5 and up
@@ -45,15 +41,21 @@ namespace AssetStudio
         {
             var length = shader.platforms.Length;
             var shaderPrograms = new ShaderProgram[length];
+            var isUncompressed = shader.assetsFile?.game?.Type.IsGISubGroup() == true;
             for (var i = 0; i < length; i++)
             {
+                if (i >= shader.offsets.Length || shader.offsets[i].Length == 0)
+                {
+                    continue; //no blob for this platform: its programs are written as an error comment
+                }
+                var segments = new byte[shader.offsets[i].Length][];
                 for (var j = 0; j < shader.offsets[i].Length; j++)
                 {
                     var offset = shader.offsets[i][j];
                     var compressedLength = shader.compressedLengths[i][j];
                     var decompressedLength = shader.decompressedLengths[i][j];
                     var decompressedBytes = new byte[decompressedLength];
-                    if (shader.assetsFile.game.Type.IsGISubGroup())
+                    if (isUncompressed)
                     {
                         Buffer.BlockCopy(shader.compressedBlob, (int)offset, decompressedBytes, 0, (int)decompressedLength);
                     }
@@ -65,15 +67,9 @@ namespace AssetStudio
                             throw new IOException($"Lz4 decompression error, write {numWrite} bytes but expected {decompressedLength} bytes");
                         }
                     }
-                    using (var blobReader = new EndianBinaryReader(new MemoryStream(decompressedBytes), EndianType.LittleEndian))
-                    {
-                        if (j == 0)
-                        {
-                            shaderPrograms[i] = new ShaderProgram(blobReader, shader);
-                        }
-                        shaderPrograms[i].Read(blobReader, j);
-                    }
+                    segments[j] = decompressedBytes;
                 }
+                shaderPrograms[i] = new ShaderProgram(segments, shader);
             }
 
             return ConvertSerializedShader(shader.m_ParsedForm, shader.platforms, shaderPrograms);
@@ -158,51 +154,39 @@ namespace AssetStudio
                 {
                     sb.Append(ConvertSerializedShaderState(m_Passe.m_State));
 
-                    if (m_Passe.progVertex.m_SubPrograms.Count > 0)
-                    {
-                        sb.Append("Program \"vp\" {\n");
-                        sb.Append(ConvertSerializedSubPrograms(m_Passe.progVertex.m_SubPrograms, platforms, shaderPrograms));
-                        sb.Append("}\n");
-                    }
-
-                    if (m_Passe.progFragment.m_SubPrograms.Count > 0)
-                    {
-                        sb.Append("Program \"fp\" {\n");
-                        sb.Append(ConvertSerializedSubPrograms(m_Passe.progFragment.m_SubPrograms, platforms, shaderPrograms));
-                        sb.Append("}\n");
-                    }
-
-                    if (m_Passe.progGeometry.m_SubPrograms.Count > 0)
-                    {
-                        sb.Append("Program \"gp\" {\n");
-                        sb.Append(ConvertSerializedSubPrograms(m_Passe.progGeometry.m_SubPrograms, platforms, shaderPrograms));
-                        sb.Append("}\n");
-                    }
-
-                    if (m_Passe.progHull.m_SubPrograms.Count > 0)
-                    {
-                        sb.Append("Program \"hp\" {\n");
-                        sb.Append(ConvertSerializedSubPrograms(m_Passe.progHull.m_SubPrograms, platforms, shaderPrograms));
-                        sb.Append("}\n");
-                    }
-
-                    if (m_Passe.progDomain.m_SubPrograms.Count > 0)
-                    {
-                        sb.Append("Program \"dp\" {\n");
-                        sb.Append(ConvertSerializedSubPrograms(m_Passe.progDomain.m_SubPrograms, platforms, shaderPrograms));
-                        sb.Append("}\n");
-                    }
-
-                    if (m_Passe.progRayTracing?.m_SubPrograms.Count > 0)
-                    {
-                        sb.Append("Program \"rtp\" {\n");
-                        sb.Append(ConvertSerializedSubPrograms(m_Passe.progRayTracing.m_SubPrograms, platforms, shaderPrograms));
-                        sb.Append("}\n");
-                    }
+                    sb.Append(ConvertSerializedProgram(m_Passe.progVertex, "vp", platforms, shaderPrograms));
+                    sb.Append(ConvertSerializedProgram(m_Passe.progFragment, "fp", platforms, shaderPrograms));
+                    sb.Append(ConvertSerializedProgram(m_Passe.progGeometry, "gp", platforms, shaderPrograms));
+                    sb.Append(ConvertSerializedProgram(m_Passe.progHull, "hp", platforms, shaderPrograms));
+                    sb.Append(ConvertSerializedProgram(m_Passe.progDomain, "dp", platforms, shaderPrograms));
+                    sb.Append(ConvertSerializedProgram(m_Passe.progRayTracing, "rtp", platforms, shaderPrograms));
                 }
                 sb.Append("}\n");
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// One <c>Program "vp" { ... }</c> block. Editor builds and players before 2021.3.10 / 2022.1.13 list their
+        /// programs in <see cref="SerializedProgram.m_SubPrograms"/>; later players leave that empty and use
+        /// <see cref="SerializedProgram.m_PlayerSubPrograms"/>.
+        /// </summary>
+        private static string ConvertSerializedProgram(SerializedProgram program, string name, ShaderCompilerPlatform[] platforms, ShaderProgram[] shaderPrograms)
+        {
+            string subPrograms = null;
+            if (program?.m_SubPrograms.Count > 0)
+            {
+                subPrograms = ConvertSerializedSubPrograms(program.m_SubPrograms, platforms, shaderPrograms);
+            }
+            else if (program?.m_PlayerSubPrograms?.Any(x => x.Count > 0) == true)
+            {
+                subPrograms = ConvertSerializedPlayerSubPrograms(program.m_PlayerSubPrograms, platforms, shaderPrograms);
+            }
+            if (subPrograms == null)
+            {
+                return string.Empty;
+            }
+            return $"Program \"{name}\" {{\n{subPrograms}}}\n";
         }
 
         private static string ConvertSerializedSubPrograms(List<SerializedSubProgram> m_SubPrograms, ShaderCompilerPlatform[] platforms, ShaderProgram[] shaderPrograms)
@@ -214,30 +198,80 @@ namespace AssetStudio
                 var programs = group.GroupBy(x => x.m_GpuProgramType);
                 foreach (var program in programs)
                 {
-                    for (int i = 0; i < platforms.Length; i++)
+                    var i = FindPlatform(platforms, program.Key);
+                    if (i < 0)
                     {
-                        var platform = platforms[i];
-                        if (CheckGpuProgramUsable(platform, program.Key))
+                        continue;
+                    }
+                    var subPrograms = program.ToList();
+                    var isTier = subPrograms.Count > 1;
+                    foreach (var subProgram in subPrograms)
+                    {
+                        sb.Append($"SubProgram \"{GetPlatformString(platforms[i])} ");
+                        if (isTier)
                         {
-                            var subPrograms = program.ToList();
-                            var isTier = subPrograms.Count > 1;
-                            foreach (var subProgram in subPrograms)
-                            {
-                                sb.Append($"SubProgram \"{GetPlatformString(platform)} ");
-                                if (isTier)
-                                {
-                                    sb.Append($"hw_tier{subProgram.m_ShaderHardwareTier:00} ");
-                                }
-                                sb.Append("\" {\n");
-                                sb.Append(shaderPrograms[i].m_SubPrograms[subProgram.m_BlobIndex].Export());
-                                sb.Append("\n}\n");
-                            }
-                            break;
+                            sb.Append($"hw_tier{subProgram.m_ShaderHardwareTier:00} ");
                         }
+                        sb.Append("\" {\n");
+                        sb.Append(ExportSubProgram(shaderPrograms[i], subProgram.m_BlobIndex));
+                        sb.Append("\n}\n");
                     }
                 }
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// The programs of a player build (2021.3.10 / 2022.1.13 and up). The outer list is indexed by hardware tier
+        /// (as Unity's UnityDataTools reads it); the tier is written only when more than one tier has programs.
+        /// Each program names its code entry by <see cref="SerializedPlayerSubProgram.m_BlobIndex"/>; its parameter
+        /// entry (<see cref="SerializedProgram.m_ParameterBlobIndices"/>) is not written.
+        /// </summary>
+        private static string ConvertSerializedPlayerSubPrograms(List<List<SerializedPlayerSubProgram>> m_PlayerSubPrograms, ShaderCompilerPlatform[] platforms, ShaderProgram[] shaderPrograms)
+        {
+            var sb = new StringBuilder();
+            var isTier = m_PlayerSubPrograms.Count(x => x.Count > 0) > 1;
+            for (var tier = 0; tier < m_PlayerSubPrograms.Count; tier++)
+            {
+                foreach (var subProgram in m_PlayerSubPrograms[tier])
+                {
+                    var i = FindPlatform(platforms, subProgram.m_GpuProgramType);
+                    if (i < 0)
+                    {
+                        continue;
+                    }
+                    sb.Append($"SubProgram \"{GetPlatformString(platforms[i])} ");
+                    if (isTier)
+                    {
+                        sb.Append($"hw_tier{tier:00} ");
+                    }
+                    sb.Append("\" {\n");
+                    sb.Append(ExportSubProgram(shaderPrograms[i], subProgram.m_BlobIndex));
+                    sb.Append("\n}\n");
+                }
+            }
+            return sb.ToString();
+        }
+
+        private static int FindPlatform(ShaderCompilerPlatform[] platforms, ShaderGpuProgramType programType)
+        {
+            for (var i = 0; i < platforms.Length; i++)
+            {
+                if (CheckGpuProgramUsable(platforms[i], programType))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private static string ExportSubProgram(ShaderProgram shaderProgram, uint blobIndex)
+        {
+            if (shaderProgram == null)
+            {
+                return "\"// this platform has no sub program blob\"";
+            }
+            return shaderProgram.ExportSubProgram(blobIndex);
         }
 
         private static string ConvertSerializedShaderState(SerializedShaderState m_State)
@@ -322,7 +356,7 @@ namespace AssetStudio
 
             if (m_State.offsetFactor.val != 0f || m_State.offsetUnits.val != 0f)
             {
-                sb.Append($"  Offset {m_State.offsetFactor.val}, {m_State.offsetUnits.val}\n");
+                sb.Append($"  Offset {Invariant(m_State.offsetFactor.val)}, {Invariant(m_State.offsetUnits.val)}\n");
             }
 
             if (m_State.stencilRef.val != 0f ||
@@ -344,15 +378,15 @@ namespace AssetStudio
                 sb.Append("  Stencil {\n");
                 if (m_State.stencilRef.val != 0f)
                 {
-                    sb.Append($"   Ref {m_State.stencilRef.val}\n");
+                    sb.Append($"   Ref {Invariant(m_State.stencilRef.val)}\n");
                 }
                 if (m_State.stencilReadMask.val != 255f)
                 {
-                    sb.Append($"   ReadMask {m_State.stencilReadMask.val}\n");
+                    sb.Append($"   ReadMask {Invariant(m_State.stencilReadMask.val)}\n");
                 }
                 if (m_State.stencilWriteMask.val != 255f)
                 {
-                    sb.Append($"   WriteMask {m_State.stencilWriteMask.val}\n");
+                    sb.Append($"   WriteMask {Invariant(m_State.stencilWriteMask.val)}\n");
                 }
                 if (m_State.stencilOp.pass.val != 0f ||
                     m_State.stencilOp.fail.val != 0f ||
@@ -707,7 +741,10 @@ namespace AssetStudio
                     sb.Append("Float");
                     break;
                 case SerializedPropertyType.Range:
-                    sb.Append($"Range({m_Prop.m_DefValue[1]}, {m_Prop.m_DefValue[2]})");
+                    sb.Append($"Range({Invariant(m_Prop.m_DefValue[1])}, {Invariant(m_Prop.m_DefValue[2])})");
+                    break;
+                case SerializedPropertyType.Int:
+                    sb.Append("Integer");
                     break;
                 case SerializedPropertyType.Texture:
                     switch (m_Prop.m_DefTexture.m_TexDim)
@@ -732,27 +769,31 @@ namespace AssetStudio
                             break;
                     }
                     break;
+                default:
+                    sb.Append($"Unknown{(int)m_Prop.m_Type}");
+                    break;
             }
             sb.Append(") = ");
             switch (m_Prop.m_Type)
             {
-                case SerializedPropertyType.Color:
-                case SerializedPropertyType.Vector:
-                    sb.Append($"({m_Prop.m_DefValue[0]},{m_Prop.m_DefValue[1]},{m_Prop.m_DefValue[2]},{m_Prop.m_DefValue[3]})");
-                    break;
                 case SerializedPropertyType.Float:
                 case SerializedPropertyType.Range:
-                    sb.Append(m_Prop.m_DefValue[0]);
+                case SerializedPropertyType.Int:
+                    sb.Append(Invariant(m_Prop.m_DefValue[0]));
                     break;
                 case SerializedPropertyType.Texture:
                     sb.Append($"\"{m_Prop.m_DefTexture.m_DefaultName}\" {{ }}");
                     break;
-                default:
-                    throw new ArgumentOutOfRangeException();
+                default: //Color, Vector and unknown types
+                    sb.Append($"({Invariant(m_Prop.m_DefValue[0])},{Invariant(m_Prop.m_DefValue[1])},{Invariant(m_Prop.m_DefValue[2])},{Invariant(m_Prop.m_DefValue[3])})");
+                    break;
             }
             sb.Append("\n");
             return sb.ToString();
         }
+
+        /// <summary>A float as ShaderLab writes it: '.' as the decimal separator whatever the current culture.</summary>
+        private static string Invariant(float value) => value.ToString(CultureInfo.InvariantCulture);
 
         private static bool CheckGpuProgramUsable(ShaderCompilerPlatform platform, ShaderGpuProgramType programType)
         {
@@ -795,10 +836,6 @@ namespace AssetStudio
                         || programType == ShaderGpuProgramType.DX11DomainSM50;
                 case ShaderCompilerPlatform.GLES20:
                     return programType == ShaderGpuProgramType.GLES;
-                case ShaderCompilerPlatform.NaCl: //Obsolete
-                    throw new NotSupportedException();
-                case ShaderCompilerPlatform.Flash: //Obsolete
-                    throw new NotSupportedException();
                 case ShaderCompilerPlatform.D3D11_9x:
                     return programType == ShaderGpuProgramType.DX10Level9Vertex
                         || programType == ShaderGpuProgramType.DX10Level9Pixel;
@@ -806,8 +843,6 @@ namespace AssetStudio
                     return programType == ShaderGpuProgramType.GLES31AEP
                         || programType == ShaderGpuProgramType.GLES31
                         || programType == ShaderGpuProgramType.GLES3;
-                case ShaderCompilerPlatform.PSM: //Unknown
-                    throw new NotSupportedException();
                 case ShaderCompilerPlatform.Metal:
                     return programType == ShaderGpuProgramType.MetalVS
                         || programType == ShaderGpuProgramType.MetalFS;
@@ -817,8 +852,8 @@ namespace AssetStudio
                         || programType == ShaderGpuProgramType.GLCore43;
                 case ShaderCompilerPlatform.Vulkan:
                     return programType == ShaderGpuProgramType.SPIRV;
-                default:
-                    throw new NotSupportedException();
+                default: //NaCl and Flash (obsolete), PSM and platforms newer than this list: no program type is known for them
+                    return false;
             }
         }
 
@@ -905,47 +940,111 @@ namespace AssetStudio
         }
     }
 
+    /// <summary>
+    /// The sub program blob of one platform: a table of entries (offset, length and, from 2019.3, the segment
+    /// that holds the entry) followed by the entries themselves.
+    /// </summary>
+    /// <remarks>
+    /// An entry is read only when a sub program asks for it by its blob index. Since 2021.3.10 / 2022.1.13 a player
+    /// build also stores parameter entries in the blob (the constant buffers and bindings of the programs, named by
+    /// <see cref="SerializedProgram.m_ParameterBlobIndices"/>). They start with the same version number as a program
+    /// but are not programs, so the blob cannot be read as a list of programs.
+    /// </remarks>
     public class ShaderProgram
     {
         public ShaderSubProgramEntry[] entries;
-        public ShaderSubProgram[] m_SubPrograms;
 
-        private bool hasUpdatedGpuProgram = false;
+        private readonly byte[][] segments;
+        private readonly string shaderName;
+        private readonly bool hasUpdatedGpuProgram = false;
+        private readonly Dictionary<uint, ShaderSubProgram> subPrograms = new Dictionary<uint, ShaderSubProgram>();
+        private readonly Dictionary<uint, string> exports = new Dictionary<uint, string>();
 
-        public ShaderProgram(EndianBinaryReader reader, Shader shader)
+        /// <param name="segments">The decompressed segments of the blob, in order. The entry table is at the start of segment 0.</param>
+        public ShaderProgram(byte[][] segments, Shader shader)
         {
-            var subProgramsCapacity = reader.ReadInt32();
-            entries = new ShaderSubProgramEntry[subProgramsCapacity];
-            for (int i = 0; i < subProgramsCapacity; i++)
+            this.segments = segments;
+            shaderName = shader.Name;
+            using (var reader = new EndianBinaryReader(new MemoryStream(segments[0], false), EndianType.LittleEndian))
             {
-                entries[i] = new ShaderSubProgramEntry(reader, shader.version);
+                var subProgramsCapacity = reader.ReadInt32();
+                if (subProgramsCapacity < 0 || subProgramsCapacity > reader.Remaining / 8)
+                {
+                    throw new InvalidDataException($"Shader sub program blob has an entry count of {subProgramsCapacity}");
+                }
+                entries = new ShaderSubProgramEntry[subProgramsCapacity];
+                for (int i = 0; i < subProgramsCapacity; i++)
+                {
+                    entries[i] = new ShaderSubProgramEntry(reader, shader.version);
+                }
             }
-            m_SubPrograms = new ShaderSubProgram[subProgramsCapacity];
-            if (shader.assetsFile.game.Type.IsGI())
+            if (shader.assetsFile?.game?.Type.IsGI() == true)
             {
                 hasUpdatedGpuProgram = SerializedSubProgram.HasInstancedStructuredBuffers(shader.serializedType) || SerializedSubProgram.HasGlobalLocalKeywordIndices(shader.serializedType);
             }
         }
 
-        public void Read(EndianBinaryReader reader, int segment)
+        /// <summary>Reads the program at <paramref name="blobIndex"/> (once; later calls return the same object).</summary>
+        public ShaderSubProgram GetSubProgram(uint blobIndex)
         {
-            for (int i = 0; i < entries.Length; i++)
+            if (subPrograms.TryGetValue(blobIndex, out var subProgram))
             {
-                var entry = entries[i];
-                if (entry.Segment == segment)
-                {
-                    reader.BaseStream.Position = entry.Offset;
-                    m_SubPrograms[i] = new ShaderSubProgram(reader, hasUpdatedGpuProgram);
-                }
+                return subProgram;
             }
+            if (blobIndex >= entries.Length)
+            {
+                throw new InvalidDataException($"blob index {blobIndex} is not in the blob ({entries.Length} entries)");
+            }
+            var entry = entries[blobIndex];
+            if (entry.Segment < 0 || entry.Segment >= segments.Length)
+            {
+                throw new InvalidDataException($"entry {blobIndex} is in segment {entry.Segment}, the blob has {segments.Length}");
+            }
+            var segment = segments[entry.Segment];
+            if (entry.Offset < 0 || entry.Offset >= segment.Length)
+            {
+                throw new InvalidDataException($"entry {blobIndex} starts at {entry.Offset}, segment {entry.Segment} is {segment.Length} bytes");
+            }
+            // Entries before 2019.3 may not give a usable length; then the entry runs to the end of the segment.
+            var length = entry.Length > 0 && entry.Length <= segment.Length - entry.Offset ? entry.Length : segment.Length - entry.Offset;
+            using (var reader = new EndianBinaryReader(new MemoryStream(segment, entry.Offset, length, false), EndianType.LittleEndian))
+            {
+                subProgram = new ShaderSubProgram(reader, hasUpdatedGpuProgram);
+            }
+            subPrograms[blobIndex] = subProgram;
+            return subProgram;
+        }
+
+        /// <summary>
+        /// The text of the program at <paramref name="blobIndex"/>, as <see cref="ShaderSubProgram.Export"/> writes it.
+        /// A program that cannot be read is logged as a warning and written as a comment, so the rest of the shader is
+        /// still exported.
+        /// </summary>
+        public string ExportSubProgram(uint blobIndex)
+        {
+            if (exports.TryGetValue(blobIndex, out var text))
+            {
+                return text;
+            }
+            try
+            {
+                text = GetSubProgram(blobIndex).Export();
+            }
+            catch (Exception e)
+            {
+                Logger.Warning($"Shader \"{shaderName}\": sub program {blobIndex} could not be read: {e.Message}");
+                text = $"\"// sub program {blobIndex} could not be read: {e.Message}\"";
+            }
+            exports[blobIndex] = text;
+            return text;
         }
 
         public string Export(string shader)
         {
             var evaluator = new MatchEvaluator(match =>
             {
-                var index = int.Parse(match.Groups[1].Value);
-                return m_SubPrograms[index].Export();
+                var index = uint.Parse(match.Groups[1].Value.Trim(), CultureInfo.InvariantCulture);
+                return ExportSubProgram(index);
             });
             shader = Regex.Replace(shader, "GpuProgramIndex (.+)", evaluator);
             return shader;
@@ -997,10 +1096,15 @@ namespace AssetStudio
                     m_LocalKeywords[i] = reader.ReadAlignedString();
                 }
             }
-            m_ProgramCode = reader.ReadUInt8Array();
+            var programCodeLength = reader.ReadInt32();
+            if (programCodeLength < 0 || programCodeLength > reader.Remaining)
+            {
+                throw new InvalidDataException($"program code length {programCodeLength} does not fit the {reader.Remaining} bytes left in the entry");
+            }
+            m_ProgramCode = reader.ReadBytes(programCodeLength);
             reader.AlignStream();
 
-            //TODO
+            //Not read: the bind channels and, when the program has no separate parameter entry, the parameters.
         }
 
         public string Export()
