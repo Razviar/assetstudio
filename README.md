@@ -107,6 +107,7 @@ NOTES:
 - in case of any "MeshRenderer/SkinnedMeshRenderer" errors, open "Options -> Export options", pick MeshRenderer in the "Selected unity type can:" list and untick "Parse", then do the same for SkinnedMeshRenderer, before loading assets.
 - in case of need to export models/animators without fetching all animations, untick "Collect animations" in "Options -> Export options" (Fbx group).
 - games that strip the Unity version from their bundles (the header says 0.0.0, e.g. Marvel Snap) need the version given with --unity_version (CLI) or the "Specify Unity version" box in the Options menu (GUI).
+- a MonoBehaviour's [SerializeReference] fields hold ids, and the objects they point to are in its "references" block, written as UnityPy reads it: {"version": 2, "RefIds": [{"rid", "type": {"class", "ns", "asm"}, "data"}, ...]}. A null reference has no "data". Files from Unity 2019.3 to 2021.1 (registry version 1) come out in the same shape, rid being the entry's index.
 ```
 
 ---
