@@ -4,37 +4,53 @@
 
 This repository uses GitHub Actions to automatically build and publish releases.
 
+The version lives in one place: the `VERSION` file at the repo root. `Directory.Build.props` reads it and stamps every assembly with it, so `AssetStudio.CLI.exe --version`, the GUI window title and the file properties of the DLLs all show it. Do not set `Version`, `AssemblyVersion` or `FileVersion` in a `.csproj`: a value there would win over `Directory.Build.props`.
+
 ### Steps:
 
-1. **Update VERSION file** (if you want to track version in the repo):
+1. **Update the VERSION file** with the new version, plain `X.Y.Z` (no leading `v`, no suffix such as `-beta`, because it also becomes the assembly version):
 
    ```bash
-   echo "2.0.0" > VERSION
+   echo "X.Y.Z" > VERSION
    ```
 
-2. **Commit your changes**:
+2. **Commit your changes**, VERSION included:
 
    ```bash
-   git add .
-   git commit -m "Release v2.0.0"
+   git add VERSION
+   git commit -m "Release vX.Y.Z"
    ```
 
-3. **Create and push a version tag**:
+3. **Create and push a version tag**. The tag must be `v` plus exactly what is in `VERSION`:
 
    ```bash
-   git tag v2.0.0
-   git push origin v2.0.0
+   git tag vX.Y.Z
+   git push origin main
+   git push origin vX.Y.Z
    ```
 
 4. **Automated build will trigger**:
 
-   - GitHub Actions will automatically build the solution
-   - Creates two ZIP files:
-     - `AssetStudioCLI-net10.0-win.zip`
-     - `AssetStudioGUI-net10.0-win.zip`
-   - Publishes them as a GitHub Release
+   - GitHub Actions first checks that the tag equals `VERSION`; if they differ (tag `v2.4.2` while `VERSION` says `2.4.1`) the job fails and nothing is built or published
+   - Builds the CLI and the GUI for `net8.0-windows` and `net10.0-windows`
+   - Creates two ZIP files, each holding both `AssetStudio.GUI.exe` and `AssetStudio.CLI.exe`:
+     - `AssetStudio-net10.0-win.zip` (recommended)
+     - `AssetStudio-net8.0-win.zip` (kept for people who only have the .NET 8 runtime)
+   - Publishes them as a GitHub Release, with generated notes plus the text in `.github/workflows/release.yml`
 
 5. **Release will appear** at: `https://github.com/Razviar/assetstudio/releases`
+
+### If the tag check fails
+
+Nothing was published. Fix `VERSION`, commit it, then move the tag:
+
+```bash
+git tag -d vX.Y.Z
+git push origin --delete vX.Y.Z
+git tag vX.Y.Z
+git push origin main
+git push origin vX.Y.Z
+```
 
 ### Version Numbering
 
@@ -60,23 +76,6 @@ If you need to create a release manually:
    dotnet build AssetStudio.sln -c Release
    ```
 
-2. Package the files:
+2. Package the files: zip the entire `AssetStudio.GUI/bin/Release/net10.0-windows/` folder, without the `.pdb` files. It holds both `AssetStudio.GUI.exe` and `AssetStudio.CLI.exe` (the CLI builds into the GUI's `bin` folder). Do the same with `net8.0-windows` for the .NET 8 package.
 
-   - CLI: `AssetStudio.GUI/bin/Release/net10.0-windows/AssetStudio.CLI.*`
-   - GUI: `AssetStudio.GUI/bin/Release/net10.0-windows/*` (entire folder)
-
-3. Create release on GitHub with the ZIP files attached
-
-### First Release
-
-To create your first v2.0.0 release:
-
-```bash
-git add .
-git commit -m "Release v2.0.0 - Unity 6 support, .NET 10 upgrade"
-git tag v2.0.0
-git push origin main
-git push origin v2.0.0
-```
-
-The GitHub Action will handle the rest!
+3. Create release on GitHub with the ZIP files attached, named like the workflow names them: `AssetStudio-net10.0-win.zip` and `AssetStudio-net8.0-win.zip`

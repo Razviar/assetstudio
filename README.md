@@ -1,6 +1,6 @@
 # Unity Extractor Utility Asset Studio (multi-threaded)
 
-**Version 2.4.0**
+**Current version:** see the [VERSION](VERSION) file or the [Releases](https://github.com/Razviar/assetstudio/releases) page.
 
 A Unity asset extraction tool supporting Unity 2.x through Unity 6 with multi-threaded loading and export capabilities.
 
@@ -71,28 +71,32 @@ CLI Version:
 Description:
 
 Usage:
-  AssetStudioCLI <input_path> <output_path> [options]
+  AssetStudio.CLI <input_path> <output_path> [options]
 
 Arguments:
   <input_path>   Input file/folder.
   <output_path>  Output folder.
 
 Options:
-  --silent                                                Hide log messages.
-  --type <Texture2D|Sprite|etc..>                         Specify unity class type(s)
-  --filter <filter>                                       Specify regex filter(s).
-  --game <BH3|CB1|CB2|CB3|GI|SR|TOT|ZZZ> (REQUIRED)       Specify Game.
-  --image_format <Png|Jpeg|Bmp|Webp>                      Specify texture export format for Texture2D and Sprite assets. [default: Png]
-  --map_op <AssetMap|Both|CABMap|None>                    Specify which map to build. [default: None]
-  --map_type <JSON|XML>                                   AssetMap output type. [default: XML]
-  --map_name <map_name>                                   Specify AssetMap file name.
-  --group_assets_type <ByContainer|BySource|ByType|None>  Specify how exported assets should be grouped. [default: 0]
-  --no_asset_bundle                                       Exclude AssetBundle from AssetMap/Export.
-  --no_index_object                                       Exclude IndexObject/MiHoYoBinData from AssetMap/Export.
-  --xor_key <xor_key>                                     XOR key to decrypt MiHoYoBinData.
-  --ai_file <ai_file>                                     Specify asset_index json file path (to recover GI containers).
-  --version                                               Show version information
-  -?, -h, --help                                          Show help and usage information
+  --silent                                            Hide log messages.
+  --logger_flags <Verbose|Debug|Info|etc..>           Flags to control toggle log events. [default: Debug|Info|Warning|Error]
+  --types <Texture2D|Shader:Parse|Sprite:Both|etc..>  Specify unity class type(s)
+  --names <names>                                     Specify name regex filter(s).
+  --containers <containers>                           Specify container regex filter(s).
+  --game <see --help> (REQUIRED)                      Specify Game.
+  --key_index <see --help>                            Specify key index. [default: 0]
+  --map_op <All|AssetMap|Both|CABMap|Load|None>       Specify which map to build. [default: None]
+  --map_type <JSON|MessagePack|None|XML>              AssetMap output type. [default: XML]
+  --map_name <map_name>                               Specify AssetMap file name. [default: assets_map]
+  --unity_version <unity_version>                     Specify Unity version.
+  --group_assets <ByContainer|BySource|ByType|None>   Specify how exported assets should be grouped. [default: ByType]
+  --export_type <Convert|Dump|JSON|Raw>               Specify how assets should be exported. [default: Convert]
+  --image_format <Bmp|Jpeg|Png|Tga>                   Specify texture export format for Texture2D and Sprite assets (Png, Jpeg, Bmp, Webp). [default: Png]
+  --key <key>                                         XOR key to decrypt MiHoYoBinData.
+  --ai_file <ai_file>                                 Specify asset_index json file path (to recover GI containers).
+  --dummy_dlls <dummy_dlls>                           Specify DummyDll path.
+  --version                                           Show version information
+  -?, -h, --help                                      Show help and usage information
 ```
 
 ---
@@ -100,8 +104,9 @@ Options:
 NOTES:
 
 ```
-- in case of any "MeshRenderer/SkinnedMeshRenderer" errors, make sure to enable "Disable Renderer" option in "Export Options" before loading assets.
-- in case of need to export models/animators without fetching all animations, make sure to enable "Ignore Controller Anim" option in "Options -> Export Options" before loading assets.
+- in case of any "MeshRenderer/SkinnedMeshRenderer" errors, open "Options -> Export options", pick MeshRenderer in the "Selected unity type can:" list and untick "Parse", then do the same for SkinnedMeshRenderer, before loading assets.
+- in case of need to export models/animators without fetching all animations, untick "Collect animations" in "Options -> Export options" (Fbx group).
+- games that strip the Unity version from their bundles (the header says 0.0.0, e.g. Marvel Snap) need the version given with --unity_version (CLI) or the "Specify Unity version" box in the Options menu (GUI).
 ```
 
 ---

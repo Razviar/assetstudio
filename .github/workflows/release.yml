@@ -16,6 +16,19 @@ jobs:
             - name: Checkout code
               uses: actions/checkout@v4
 
+            - name: Check tag matches VERSION
+              run: |
+                  $tag = $env:TAG_NAME -replace '^v', ''
+                  $version = (Get-Content -Raw -Path VERSION).Trim()
+                  if ($tag -ne $version) {
+                    Write-Host "::error title=Tag does not match VERSION::Tag '$env:TAG_NAME' is for version '$tag' but the VERSION file says '$version'. Edit VERSION, commit it, and push a new tag."
+                    exit 1
+                  }
+                  Write-Host "Tag $env:TAG_NAME matches VERSION $version"
+              shell: pwsh
+              env:
+                  TAG_NAME: ${{ github.ref_name }}
+
             - name: Setup .NET
               uses: actions/setup-dotnet@v4
               with:
@@ -85,13 +98,13 @@ jobs:
                       ### What's Included
                       Two packages available - choose based on your installed .NET Runtime:
 
-                      **AssetStudio-net8.0-win.zip** (Recommended for most users)
-                      - Requires [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (Desktop Runtime)
-                      - LTS support until November 2026
-
-                      **AssetStudio-net10.0-win.zip** (Latest)
+                      **AssetStudio-net10.0-win.zip** (Recommended)
                       - Requires [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (Desktop Runtime)
                       - LTS support until November 2028
+
+                      **AssetStudio-net8.0-win.zip** (Kept for people who only have the .NET 8 runtime)
+                      - Requires [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (Desktop Runtime)
+                      - .NET 8 support ended on 10 November 2026, so install .NET 10 and use the package above if you can
 
                       Both packages contain:
                       - **AssetStudio.GUI.exe**: Visual interface for interactive use
@@ -99,7 +112,7 @@ jobs:
 
                       ### Unity Support
                       - Unity 2.x through Unity 6 (6000.0 - 6000.4+)
-                      - Full texture decoding support including Unity 2023.2+ format changes
+                      - Games that strip the Unity version from their bundles (the header says 0.0.0) need the Unity version set: `--unity_version` in the CLI, or "Specify Unity version" in the GUI Options menu
 
                       ### Features
                       - Extract and export Unity assets (textures, meshes, audio, etc.)
