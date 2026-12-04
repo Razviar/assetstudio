@@ -72,6 +72,7 @@ namespace AssetStudio.GUI
             overwriteExisting = new CheckBox();
             rawResourceData = new CheckBox();
             rawByteArray = new CheckBox();
+            spriteAlphaMask = new CheckBox();
             fileNameFormatLabel = new Label();
             fileNameFormat = new ComboBox();
             maxExportTasksLabel = new Label();
@@ -704,6 +705,7 @@ namespace AssetStudio.GUI
             //
             // groupBox3
             //
+            groupBox3.Controls.Add(spriteAlphaMask);
             groupBox3.Controls.Add(maxExportTasks);
             groupBox3.Controls.Add(maxExportTasksLabel);
             groupBox3.Controls.Add(fileNameFormat);
@@ -781,6 +783,20 @@ namespace AssetStudio.GUI
             rawByteArray.Text = "Raw: MonoBehaviour bytes";
             toolTip.SetToolTip(rawByteArray, "Export → Raw also writes a MonoBehaviour's first field, when it is a byte array,\r\nnext to its .dat as name.bytes. A file without type trees does not say what\r\nthat field is: the four bytes after the name are taken as the array's length.");
             rawByteArray.UseVisualStyleBackColor = true;
+            //
+            // spriteAlphaMask
+            //
+            spriteAlphaMask.AutoSize = true;
+            spriteAlphaMask.Checked = true;
+            spriteAlphaMask.CheckState = CheckState.Checked;
+            spriteAlphaMask.Location = new System.Drawing.Point(8, 105);
+            spriteAlphaMask.Margin = new Padding(4);
+            spriteAlphaMask.Name = "spriteAlphaMask";
+            spriteAlphaMask.Size = new System.Drawing.Size(165, 19);
+            spriteAlphaMask.TabIndex = 7;
+            spriteAlphaMask.Text = "Apply sprite alpha masks";
+            toolTip.SetToolTip(spriteAlphaMask, "A sprite whose alpha Unity keeps in a second texture (ETC1 split alpha)\r\ntakes its alpha from it. Other sprites are the same either way.");
+            spriteAlphaMask.UseVisualStyleBackColor = true;
             //
             // fileNameFormatLabel
             //
@@ -943,5 +959,6 @@ namespace AssetStudio.GUI
         private ComboBox fileNameFormat;
         private Label maxExportTasksLabel;
         private NumericUpDown maxExportTasks;
+        private CheckBox spriteAlphaMask;
     }
 }

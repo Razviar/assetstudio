@@ -37,6 +37,8 @@ namespace AssetStudio.CLI
         public static bool RawResourceData = false;
         // From --raw_byte_array: see RawExport.WriteLeadingByteArray
         public static bool RawByteArray = false;
+        // Off with --no_alpha_mask: see SpriteHelper.GetImage
+        public static bool SpriteAlphaMask = true;
         // From --filename_format: see ExportPaths.FileName
         public static FileNameFormat FileNameFormat = FileNameFormat.Name;
         // From --strip_prefix: see ExportPaths.StripPrefix

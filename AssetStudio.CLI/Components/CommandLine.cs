@@ -50,6 +50,7 @@ namespace AssetStudio.CLI
                 optionsBinder.DropAlpha,
                 optionsBinder.RawResourceData,
                 optionsBinder.RawByteArray,
+                optionsBinder.NoAlphaMask,
                 optionsBinder.MaxExportTasks,
                 optionsBinder.Extract,
                 optionsBinder.Input,
@@ -90,6 +91,7 @@ namespace AssetStudio.CLI
         public bool DropAlpha { get; set; }
         public bool RawResourceData { get; set; }
         public bool RawByteArray { get; set; }
+        public bool NoAlphaMask { get; set; }
         public int MaxExportTasks { get; set; }
         public bool Extract { get; set; }
         public FileInfo Input { get; set; }
@@ -125,6 +127,7 @@ namespace AssetStudio.CLI
         public readonly Option<bool> DropAlpha;
         public readonly Option<bool> RawResourceData;
         public readonly Option<bool> RawByteArray;
+        public readonly Option<bool> NoAlphaMask;
         public readonly Option<int> MaxExportTasks;
         public readonly Option<bool> Extract;
         public readonly Argument<FileInfo> Input;
@@ -167,6 +170,7 @@ namespace AssetStudio.CLI
             DropAlpha = new Option<bool>("--drop_alpha", "Write Texture2D and Sprite images without their alpha channel, every pixel opaque. For textures whose alpha is a mask for a shader rather than transparency: the image then shows the colour stored under it, as a Jpeg does.");
             RawResourceData = new Option<bool>("--raw_resource_data", "With --export_type Raw, also write the data a Texture2D, AudioClip or VideoClip keeps in a .resS or .resource file, next to its .dat as name.resS or name.resource.");
             RawByteArray = new Option<bool>("--raw_byte_array", "With --export_type Raw, also write a MonoBehaviour's first field, when it is a byte array, next to its .dat as name.bytes. A file without type trees does not say what that field is: the four bytes after the name are taken as the array's length.");
+            NoAlphaMask = new Option<bool>("--no_alpha_mask", "Export sprites without their alpha texture. A sprite whose alpha Unity keeps in a second texture (ETC1 split alpha) otherwise takes its alpha from it; other sprites are the same either way.");
             Input = new Argument<FileInfo>("input_path", "Input file/folder.").LegalFilePathsOnly();
             Output = new Argument<DirectoryInfo>("output_path", "Output folder.").LegalFilePathsOnly();
 
@@ -403,6 +407,7 @@ namespace AssetStudio.CLI
             DropAlpha = bindingContext.ParseResult.GetValueForOption(DropAlpha),
             RawResourceData = bindingContext.ParseResult.GetValueForOption(RawResourceData),
             RawByteArray = bindingContext.ParseResult.GetValueForOption(RawByteArray),
+            NoAlphaMask = bindingContext.ParseResult.GetValueForOption(NoAlphaMask),
             MaxExportTasks = bindingContext.ParseResult.GetValueForOption(MaxExportTasks),
             Extract = bindingContext.ParseResult.GetValueForOption(Extract),
             Input = bindingContext.ParseResult.GetValueForArgument(Input),
