@@ -124,30 +124,74 @@ namespace AssetStudio
             }
             return BinaryPrimitives.ReadDoubleLittleEndian(buffer);
         }
+        // As BinaryReader.ReadBytes: up to count bytes, fewer at the end of the stream. A count larger than
+        // what is left (a bad length read from a file) is cut to what is left before anything is allocated,
+        // and the bytes are read into one array. Reads go through the virtual Read, so ObjectReader's bounds
+        // check still throws for a read past the end of its object.
         public override byte[] ReadBytes(int count)
         {
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
             if (count == 0)
             {
                 return Array.Empty<byte>();
             }
 
-            var buffer = ArrayPool<byte>.Shared.Rent(0x1000);
-            List<byte> result = new List<byte>();
-            do
+            if (!BaseStream.CanSeek)
             {
-                var readNum = Math.Min(count, buffer.Length);
-                int n = Read(buffer, 0, readNum);
+                return ReadBytesUnknownLength(count);
+            }
+
+            var left = Remaining;
+            if (left <= 0)
+            {
+                return Array.Empty<byte>();
+            }
+            if (count > left)
+            {
+                count = (int)left;
+            }
+
+            var result = new byte[count];
+            var offset = 0;
+            while (offset < count)
+            {
+                var n = Read(result, offset, count - offset);
                 if (n == 0)
                 {
                     break;
                 }
+                offset += n;
+            }
+            if (offset < count)
+            {
+                Array.Resize(ref result, offset);
+            }
+            return result;
+        }
 
-                result.AddRange(buffer[..n]);
-                count -= n;
-            } while (count > 0);
-
-            ArrayPool<byte>.Shared.Return(buffer);
-            return result.ToArray();
+        // A stream without a length: read in chunks, so a bad count cannot allocate more than the stream holds
+        private byte[] ReadBytesUnknownLength(int count)
+        {
+            var chunk = ArrayPool<byte>.Shared.Rent(0x10000);
+            try
+            {
+                using var result = new MemoryStream();
+                while (count > 0)
+                {
+                    var n = Read(chunk, 0, Math.Min(count, chunk.Length));
+                    if (n == 0)
+                    {
+                        break;
+                    }
+                    result.Write(chunk, 0, n);
+                    count -= n;
+                }
+                return result.ToArray();
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(chunk);
+            }
         }
 
         public void AlignStream()
