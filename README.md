@@ -48,6 +48,7 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 - A sprite whose alpha Unity keeps in a second texture (ETC1 split alpha) takes its alpha from it, so it exports transparent instead of opaque. `--no_alpha_mask` (CLI) or unticking **Apply sprite alpha masks** in **Options → Export options** (GUI) exports it as before. Other sprites are unchanged.
 - `--keep_sprite_size` (CLI) and **Keep original sprite sizes** in **Options → Export options** (GUI) export each sprite at the size of its own rect, with the transparent border Unity trimmed off when it packed the sprite put back. Off by default.
 - `--unpack_normal_maps` (CLI) and **Unpack normal maps** in **Options → Export options** (GUI) export Texture2D normal maps that Unity stores packed (DXT5nm or BC5, x and y only) as ordinary normal maps, with z rebuilt in blue and alpha opaque. Off by default.
+- Texture2DArray assets are listed and exported: each slice as its own image, named `<name>_<index>` with the index counted from 0, in the image format chosen for Texture2D (with **Convert Texture2D** off, each slice's raw data as `.tex`). The GUI shows the first slice. Type options saved by an earlier version get Texture2DArray added, parsed and exported.
 
 **2.6.2**
 
@@ -113,6 +114,7 @@ With the default export type (`Convert`):
 | Asset | Exported as |
 |---|---|
 | Texture2D, Sprite | PNG (default), JPEG, BMP or TGA |
+| Texture2DArray | one image per slice, `<name>_0`, `<name>_1`..., in the Texture2D format |
 | AudioClip | WAV (through FMOD) |
 | Mesh | OBJ |
 | GameObject, Animator | FBX, with its meshes, materials, textures and (optionally) animations |

@@ -38,6 +38,42 @@ namespace AssetStudio.GUI
             }
         }
 
+        // Each slice on its own, named <name>_<index> from 0 (ExportPaths.SliceFileName) and decoded as a Texture2D
+        // of the array's size and format would be; with textures not converted, each slice's raw bytes as .tex
+        public static bool ExportTexture2DArray(AssetItem item, string exportPath)
+        {
+            var m_Texture2DArray = (Texture2DArray)item.Asset;
+            var convert = Properties.Settings.Default.convertTexture;
+            if (convert && !m_Texture2DArray.m_Format.TryGetTextureFormat(out _))
+            {
+                Logger.Warning($"Texture2DArray \"{item.Text}\": its format {m_Texture2DArray.m_Format} can't be decoded");
+                return false;
+            }
+            var type = Properties.Settings.Default.convertType;
+            var extension = convert ? "." + type.ToString().ToLower() : ".tex";
+            var exported = 0;
+            for (var i = 0; i < m_Texture2DArray.m_Depth; i++)
+            {
+                if (!TryExportSlice(exportPath, item, i, extension, out var exportFullPath))
+                    continue;
+                if (convert)
+                {
+                    using var image = m_Texture2DArray.ConvertSliceToImage(i, true);
+                    if (image == null)
+                        continue;
+                    using var file = File.Create(exportFullPath);
+                    image.WriteToStream(file, type, Properties.Settings.Default.dropAlpha);
+                }
+                else
+                {
+                    var sliceSize = m_Texture2DArray.SliceSize;
+                    File.WriteAllBytes(exportFullPath, m_Texture2DArray.image_data.Slice((long)i * sliceSize, sliceSize).GetData());
+                }
+                exported++;
+            }
+            return exported > 0;
+        }
+
         public static bool ExportAudioClip(AssetItem item, string exportPath)
         {
             var m_AudioClip = (AudioClip)item.Asset;
@@ -343,6 +379,18 @@ namespace AssetStudio.GUI
             return true;
         }
 
+        // TryExportFile for one slice of a texture array
+        private static bool TryExportSlice(string dir, AssetItem item, int index, string extension, out string fullPath)
+        {
+            var name = ExportPaths.SliceFileName(item.Text, item.m_PathID, NameFormat, index, extension);
+            if (!ExportPaths.TryReserve(dir, name, extension, Properties.Settings.Default.allowDuplicates, Properties.Settings.Default.overwriteExisting, false, out fullPath))
+            {
+                return false;
+            }
+            Directory.CreateDirectory(dir);
+            return true;
+        }
+
         private static bool TryExportFolder(string dir, AssetItem item, out string fullPath)
         {
             var name = ExportPaths.FileName(item.Text, item.m_PathID, NameFormat);
@@ -517,6 +565,8 @@ namespace AssetStudio.GUI
                     return ExportGameObject(item, exportPath);
                 case ClassIDType.Texture2D:
                     return ExportTexture2D(item, exportPath);
+                case ClassIDType.Texture2DArray:
+                    return ExportTexture2DArray(item, exportPath);
                 case ClassIDType.AudioClip:
                     return ExportAudioClip(item, exportPath);
                 case ClassIDType.Shader:

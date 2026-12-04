@@ -27,17 +27,42 @@ namespace AssetStudio
         public static Image<Bgra32> ConvertToImage(this Texture2D m_Texture2D, bool flip, bool unpackNormalMap = false)
         {
             var converter = new Texture2DConverter(m_Texture2D);
-            var size = m_Texture2D.m_Width * m_Texture2D.m_Height * 4;
+            return Decode(converter, m_Texture2D.m_Width, m_Texture2D.m_Height, flip, unpackNormalMap && m_Texture2D.IsPackedNormalMap());
+        }
+
+        /// <summary>
+        /// Decodes slice <paramref name="index"/> (from 0) of a texture array as a Texture2D of the array's size and
+        /// format would be. Null when the array's GraphicsFormat has no TextureFormat or the slice does not decode.
+        /// </summary>
+        public static Image<Bgra32> ConvertSliceToImage(this Texture2DArray m_Texture2DArray, int index, bool flip)
+        {
+            if (index < 0 || index >= m_Texture2DArray.m_Depth)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index), $"Texture2DArray \"{m_Texture2DArray.m_Name}\" has {m_Texture2DArray.m_Depth} slices");
+            }
+            var sliceSize = m_Texture2DArray.SliceSize;
+            if (sliceSize <= 0 || !m_Texture2DArray.m_Format.TryGetTextureFormat(out var textureFormat))
+            {
+                return null;
+            }
+            var slice = m_Texture2DArray.image_data.Slice((long)index * sliceSize, sliceSize);
+            var converter = new Texture2DConverter(slice, m_Texture2DArray.m_Width, m_Texture2DArray.m_Height, textureFormat, m_Texture2DArray.version, m_Texture2DArray.platform);
+            return Decode(converter, m_Texture2DArray.m_Width, m_Texture2DArray.m_Height, flip, false);
+        }
+
+        private static Image<Bgra32> Decode(Texture2DConverter converter, int width, int height, bool flip, bool unpackNormalMap)
+        {
+            var size = width * height * 4;
             var buff = ArrayPool<byte>.Shared.Rent(size);
             try
             {
                 if (converter.DecodeTexture2D(buff))
                 {
-                    if (unpackNormalMap && m_Texture2D.IsPackedNormalMap())
+                    if (unpackNormalMap)
                     {
                         UnpackNormalMap(buff.AsSpan(0, size));
                     }
-                    var image = Image.LoadPixelData<Bgra32>(_configuration, buff, m_Texture2D.m_Width, m_Texture2D.m_Height);
+                    var image = Image.LoadPixelData<Bgra32>(_configuration, buff, width, height);
                     if (flip)
                     {
                         image.Mutate(x => x.Flip(FlipMode.Vertical));

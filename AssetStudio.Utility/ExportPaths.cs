@@ -60,6 +60,17 @@ namespace AssetStudio
         }
 
         /// <summary>
+        /// The name (without extension) slice <paramref name="index"/> of a texture array is exported under: what
+        /// <see cref="FileName"/> gives the array, then "_" and the slice's index, counted from 0 as Unity counts
+        /// them (name_0, name @123_0, 123_0).
+        /// </summary>
+        public static string SliceFileName(string name, long pathID, FileNameFormat format, int index, string extension = "")
+        {
+            var suffix = "_" + index.ToString(CultureInfo.InvariantCulture);
+            return FileName(name, pathID, format, suffix + (extension ?? string.Empty)) + suffix;
+        }
+
+        /// <summary>
         /// Makes name usable as a file or folder name, given the extension that will follow it ("" for a folder).
         /// Only what would fail or leave the folder is changed:
         /// - characters Windows does not take in a name (\ / : * ? " &lt; &gt; | and control characters) become '_';

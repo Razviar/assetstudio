@@ -26,6 +26,9 @@ namespace AssetStudio.GUI
                 Properties.Settings.Default.upgradeRequired = false;
                 Properties.Settings.Default.Save();
             }
+            // A type added to the default type options after the user's were saved (Texture2DArray) joins them,
+            // set as the defaults set it; turned off in Export options, it stays off
+            Properties.Settings.Default.types = TypeFlags.AddMissingTypes(Properties.Settings.Default.types, Properties.Settings.Default.Properties["types"]?.DefaultValue as string);
 
             Theming.Theme.Initialize(Enum.TryParse<Theming.ThemeMode>(Properties.Settings.Default.theme, out var theme) ? theme : Theming.ThemeMode.System);
 
