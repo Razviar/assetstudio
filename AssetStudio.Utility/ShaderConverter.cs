@@ -2,6 +2,7 @@
 using SharpGen.Runtime;
 using SpirV;
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -1297,13 +1298,18 @@ namespace AssetStudio
                     case ShaderGpuProgramType.DX9PixelSM20:
                     case ShaderGpuProgramType.DX9PixelSM30:
                         {
+                            // A DX9 program is a bare SM2/SM3 token stream, not a DXBC container, so it is not given
+                            // to the disassembler (which never decoded one here: see DxbcContainer.Disassemble).
+                            sb.Append($"// hash: {ComputeHash64(m_ProgramCode):x8}\n");
+                            var error = DxbcContainer.Find(m_ProgramCode, 0, out var offset, out var length);
+                            if (error != null)
+                            {
+                                sb.Append($"// DXBC program not decoded: {error}\n");
+                                break;
+                            }
                             try
                             {
-                                var programCodeSpan = m_ProgramCode.AsSpan();
-                                var g = Compiler.Disassemble(programCodeSpan.GetPinnableReference(), programCodeSpan.Length, DisasmFlags.None, "");
-
-                                sb.Append($"// hash: {ComputeHash64(programCodeSpan):x8}\n");
-                                sb.Append(g.AsString());
+                                sb.Append(DxbcContainer.Disassemble(m_ProgramCode.AsSpan(offset, length).ToArray()));
                             }
                             catch (Exception e)
                             {
@@ -1340,9 +1346,19 @@ namespace AssetStudio
                             var buffSpan = m_ProgramCode.AsSpan(start);
 
                             sb.Append($"// hash: {ComputeHash64(buffSpan):x8}\n");
+                            // The native decompiler and disassembler trust the container's sizes and offsets: they
+                            // get only a container that has been checked, and only its own bytes.
+                            var error = DxbcContainer.Find(m_ProgramCode, start, out var offset, out var length);
+                            if (error != null)
+                            {
+                                Logger.Verbose($"DXBC program not decoded: {error}");
+                                sb.Append($"// DXBC program not decoded: {error}\n");
+                                break;
+                            }
+                            var container = m_ProgramCode.AsSpan(offset, length).ToArray();
                             try
                             {
-                                HLSLDecompiler.DecompileShader(buffSpan.ToArray(), buffSpan.Length, out var hlslText);
+                                HLSLDecompiler.DecompileShader(container, container.Length, out var hlslText);
                                 sb.Append(hlslText);
                             }
                             catch (Exception e)
@@ -1352,8 +1368,7 @@ namespace AssetStudio
 
                                 try
                                 {
-                                    var g = Compiler.Disassemble(buffSpan.GetPinnableReference(), buffSpan.Length, DisasmFlags.None, "");
-                                    sb.Append(g.AsString());
+                                    sb.Append(DxbcContainer.Disassemble(container));
                                 }
                                 catch (Exception ex)
                                 {
@@ -1811,6 +1826,110 @@ namespace AssetStudio
         }
 
         private static string ArraySuffix(int arraySize) => arraySize > 0 ? $" [{arraySize}]" : "";
+    }
+
+    /// <summary>
+    /// The DXBC container a DX10/DX11 program's bytecode comes in, found in the program's code and checked before
+    /// any native call reads it. The native decompiler and the disassembler follow the container's size and chunk
+    /// offsets without checking them, so a container that is cut short or misread can crash the whole process
+    /// (an access violation, which .NET cannot catch).
+    /// </summary>
+    /// <remarks>
+    /// The layout: "DXBC", a 16-byte checksum, a version, the total size and the chunk count (32 bytes), then one
+    /// offset per chunk from the container's start; each chunk is a fourcc, its size and its data.
+    /// </remarks>
+    public static class DxbcContainer
+    {
+        public const int HeaderSize = 32;
+
+        private static ReadOnlySpan<byte> Magic => "DXBC"u8;
+
+        /// <summary>
+        /// Finds the container in a program's <paramref name="code"/> and checks it. It is looked for at
+        /// <paramref name="start"/>, where it begins after the header Unity writes before it, and, when the magic
+        /// is not there (a header of a length this reader does not know), at the first "DXBC" in the code.
+        /// </summary>
+        /// <returns>
+        /// Null when a well-formed container was found: it starts at <paramref name="offset"/> and is
+        /// <paramref name="length"/> bytes long, as its size field says. Otherwise why it cannot be decoded.
+        /// </returns>
+        public static string Find(ReadOnlySpan<byte> code, int start, out int offset, out int length)
+        {
+            length = 0;
+            offset = start >= 0 && start <= code.Length && code.Slice(start).StartsWith(Magic) ? start : code.IndexOf(Magic);
+            if (offset < 0)
+            {
+                return $"no DXBC container in the {code.Length} bytes of code";
+            }
+            return Check(code.Slice(offset), out length);
+        }
+
+        /// <summary>
+        /// Checks the container at the start of <paramref name="data"/>: the magic, a size that is within the bytes
+        /// there are, a chunk table that fits in the container, every chunk (its header and its data) inside the
+        /// container, and a chunk of shader code (SHDR or SHEX).
+        /// </summary>
+        /// <returns>Null when it is well formed, with its size in <paramref name="length"/>; otherwise why not.</returns>
+        public static string Check(ReadOnlySpan<byte> data, out int length)
+        {
+            length = 0;
+            if (data.Length < HeaderSize)
+            {
+                return $"the container header is cut short ({data.Length} of {HeaderSize} bytes)";
+            }
+            if (!data.StartsWith(Magic))
+            {
+                return "no DXBC magic";
+            }
+            var size = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(24));
+            if (size < HeaderSize || size > data.Length)
+            {
+                return $"the container's size {size} does not fit the {data.Length} bytes there are";
+            }
+            var count = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(28));
+            if (count > (size - HeaderSize) / 4)
+            {
+                return $"{count} chunk offsets do not fit in the {size}-byte container";
+            }
+            var hasCode = false;
+            for (var i = 0; i < (int)count; i++)
+            {
+                var chunk = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(HeaderSize + 4 * i));
+                if (chunk > size - 8)
+                {
+                    return $"chunk {i} at {chunk} is outside the {size}-byte container";
+                }
+                var fourCC = Encoding.ASCII.GetString(data.Slice((int)chunk, 4));
+                var chunkSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice((int)chunk + 4));
+                if (chunkSize > size - 8 - chunk)
+                {
+                    return $"chunk {i} ({fourCC}, {chunkSize} bytes at {chunk}) runs past the end of the {size}-byte container";
+                }
+                hasCode |= fourCC == "SHDR" || fourCC == "SHEX";
+            }
+            if (!hasCode)
+            {
+                return "the container has no shader code (no SHDR or SHEX chunk)";
+            }
+            length = (int)size;
+            return null;
+        }
+
+        /// <summary>D3DDisassemble on a container that <see cref="Find"/> has checked.</summary>
+        /// <remarks>
+        /// Compiler.Disassemble takes the address of the bytes. The call this replaces passed
+        /// <c>span.GetPinnableReference()</c>: that is a <c>ref byte</c>, and C# converts the byte's value to the
+        /// IntPtr parameter, so the disassembler was handed address 0x00-0xFF: 0x44 ('D') for every DX11 container,
+        /// which crashed the process, and null for most DX9 programs, which it refused.
+        /// </remarks>
+        public static unsafe string Disassemble(byte[] container)
+        {
+            fixed (byte* bytes = container)
+            {
+                using var blob = Compiler.Disassemble((IntPtr)bytes, container.Length, DisasmFlags.None, "");
+                return blob.AsString();
+            }
+        }
     }
 
     public static class HLSLDecompiler

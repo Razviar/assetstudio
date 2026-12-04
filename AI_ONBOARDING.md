@@ -115,6 +115,7 @@ Unity 6 is `version[0] >= 6000`; 2023 is the year before it.
 - Player builds from 2021.3.10 / 2022.1.13 keep their programs in `m_PlayerSubPrograms` (indexed by hardware tier). Each sub program's blob holds code entries and separate parameter entries (`m_ParameterBlobIndices`).
 - An entry is read only through the index that names it.
 - Each sub program starts with a parameter listing (`ConstBuffer`, `Vector 1248 [unity_MatrixVP]`, `BindCB`, `SetTexture`...) built from its parameter entry and `m_CommonParameters`.
+- No native shader call without a checked DXBC container. The HLSL decompiler and d3dcompiler's disassembler trust the sizes and offsets in the bytes they get, and a crash in them ends the process (exit code 139) instead of throwing. `DxbcContainer.Find` finds the container (after Unity's header, or by its magic) and checks it; only its own bytes are passed on, and a program that fails the check is written as `// DXBC program not decoded: <reason>`. Give a native call a pinned address (`fixed`): `span.GetPinnableReference()` passed where an `IntPtr` is expected compiles, but passes the first byte's value as the address.
 - The details and the checks behind them are in UNITY_6000_FIXES.md.
 
 ### Games

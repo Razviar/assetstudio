@@ -44,6 +44,7 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 - Scene Hierarchy has a right-click menu: **Related assets** jumps to the object's components and meshes in the Asset List, **Select all**, **Select children** and **Clear selection** set the check boxes, the selected objects export split or merged, and the tree expands or collapses at once. **Exact name** next to the search box finds nodes named exactly as typed, any case, instead of by regex.
 - **Exclude** next to the Asset List search box turns the search around: the assets it matches by name, container or PathID are hidden and the rest are shown.
 - `--export_type DumpJSON` (CLI) and **Export → Dump (JSON)** (GUI) write any asset's type-tree fields as JSON, the Dump export's content in JSON. `JSON` keeps writing the type tree only for MonoBehaviours. Objects of a file without type trees are written as `JSON` writes them.
+- Shader export no longer crashes the program (exit code 139) on a DX11 program the HLSL decompiler cannot read: the disassembler it falls back to was given a wrong address. Such programs are now disassembled. A program's DXBC container is checked before native code reads it, and one that is broken is written as a comment.
 
 **2.6.2**
 
