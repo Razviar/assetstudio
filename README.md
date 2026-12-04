@@ -6,6 +6,10 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 
 ## What's new
 
+**Next release** (on `main`)
+
+- Sprites with an empty texture rect, such as diced sprites, are drawn from their mesh. Before, they were skipped with a warning, and the GUI preview showed nothing ([#1](https://github.com/Razviar/assetstudio/issues/1)).
+
 **2.6.0**
 
 - `--overwrite` (CLI) and **Overwrite existing files** (GUI) replace the files of an earlier export ([#3](https://github.com/Razviar/assetstudio/issues/3)). `--allow_duplicates` brings the Allow duplicates setting to the command line.
@@ -91,6 +95,7 @@ With the default export type (`Convert`):
   - the 8- to 32-bit-per-channel formats, including RG32, RGB48, RGBA64 and the `*_SIGNED` formats.
 - A signed value s is written as s + 128, so 0 becomes mid-grey.
 - Switch textures are unswizzled. Textures swizzled for other consoles are not.
+- A sprite is cut from its texture by its texture rect. A sprite whose texture rect is empty is drawn from its mesh instead: each triangle takes the pixels its UVs point at. Diced sprites (for example Naninovel's SpriteDicing, whose texture is a jumble of square tiles) come out whole this way.
 
 ### Shaders
 
