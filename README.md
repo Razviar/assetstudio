@@ -26,6 +26,9 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 - Type trees read Unity's one-byte `char`, so a Font's data and the fields after a char array read right (Dump and JSON). A class named `string` is read as the class it is.
 - MovieTexture placeholders from Unity 2019.3 on load instead of failing; they hold no movie, so nothing is exported for them.
 - UnityCN key for Punishing: Gray Raven Global/KR 4.8, at the end of the key list, so every other key keeps its index.
+- Tight-packed sprites are cut out by their whole mesh at once, so long thin triangles no longer leave holes in them.
+- Sprite exports keep the colour under fully transparent pixels, so `--drop_alpha` shows it for Sprites as it does for Texture2D; those pixels used to come out black.
+- A sprite whose atlas lacks its entry, its texture or its rect is cut from its own render data instead of giving no image.
 
 **2.6.2**
 
