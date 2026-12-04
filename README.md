@@ -20,6 +20,12 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 - Meshes with line or point submeshes, or no index buffer, load and export without those faces instead of failing to load.
 - Skinned meshes that leave out the weight channel (one bone per vertex) export bound to their bones, and FBX export no longer fails when a bone has no node in the model.
 - Compressed meshes that keep 32-bit indices as raw bytes no longer come out with garbled triangles.
+- WebGL builds load again: every `.data` file (and `.data.gz` / `.data.br`) failed to open.
+- Assets inside a zip or APK export their textures, sounds and videos again, and split files (`.split0`, `.split1`...) in a folder of the zip are joined.
+- Loading no longer stops when a packed sprite names a sprite atlas that is not loaded: the sprite uses the atlas that packs it.
+- Type trees read Unity's one-byte `char`, so a Font's data and the fields after a char array read right (Dump and JSON). A class named `string` is read as the class it is.
+- MovieTexture placeholders from Unity 2019.3 on load instead of failing; they hold no movie, so nothing is exported for them.
+- UnityCN key for Punishing: Gray Raven Global/KR 4.8, at the end of the key list, so every other key keeps its index.
 
 **2.6.2**
 

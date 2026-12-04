@@ -51,7 +51,7 @@ namespace AssetStudio
         {
             try
             {
-                if (index < 0 || index > Entries.Count)
+                if (index < 0 || index >= Entries.Count)
                 {
                     throw new ArgumentOutOfRangeException();
                 }

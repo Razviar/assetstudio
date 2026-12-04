@@ -256,6 +256,8 @@ namespace AssetStudio.GUI
         public static bool ExportMovieTexture(AssetItem item, string exportPath)
         {
             var m_MovieTexture = (MovieTexture)item.Asset;
+            if (m_MovieTexture.m_MovieData == null) // a placeholder from Unity 2019.3 on holds no movie
+                return false;
             if (!TryExportFile(exportPath, item, ".ogv", out var exportFullPath))
                 return false;
             File.WriteAllBytes(exportFullPath, m_MovieTexture.m_MovieData);
