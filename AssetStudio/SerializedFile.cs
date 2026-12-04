@@ -126,6 +126,13 @@ namespace AssetStudio
             {
                 unityVersion = reader.ReadStringToNull();
                 Logger.Verbose($"Unity version {unityVersion}");
+                if (unityVersion != strippedVersion && !TryParseVersion(unityVersion, out _, out _))
+                {
+                    // An obfuscated version: read the file as a stripped one, so the version is
+                    // detected from the folder, taken from --unity_version or asked for
+                    Logger.Warning($"Unity version \"{unityVersion}\" of {reader.FileName} does not parse: reading it as a stripped version");
+                    unityVersion = strippedVersion;
+                }
                 // Track if the file was originally stripped
                 WasOriginallyStripped = (unityVersion == strippedVersion);
                 SetVersion(unityVersion);
@@ -315,15 +322,47 @@ namespace AssetStudio
         {
             if (stringVersion != strippedVersion)
             {
+                if (!TryParseVersion(stringVersion, out var parsedVersion, out var parsedBuildType))
+                {
+                    throw new FormatException($"Unity version \"{stringVersion}\" does not parse");
+                }
                 unityVersion = stringVersion;
-                // Extract build type (e.g., 'f' from "2020.1.0f1" or "6000.0.58f2")
-                var buildSplit = Regex.Replace(stringVersion, @"\d", "").Split(new[] { "." }, StringSplitOptions.RemoveEmptyEntries);
-                buildType = new BuildType(buildSplit[0]);
-                // Parse version components (e.g., [2020, 1, 0, 1] or [6000, 0, 58, 2])
-                // Supports Unity 2.x through Unity 6 (6000.x) and beyond
-                var versionSplit = Regex.Replace(stringVersion, @"\D", ".").Split(new[] { "." }, StringSplitOptions.RemoveEmptyEntries);
-                version = versionSplit.Select(int.Parse).ToArray();
+                buildType = parsedBuildType;
+                version = parsedVersion;
             }
+        }
+
+        /// <summary>
+        /// Parses a Unity version such as "2020.1.0f1" or "6000.0.58f2": three numbers, then a build type letter.
+        /// </summary>
+        public static bool TryParseVersion(string stringVersion, out int[] version, out BuildType buildType)
+        {
+            version = null;
+            buildType = null;
+            if (string.IsNullOrEmpty(stringVersion) || !Regex.IsMatch(stringVersion, @"^\d+\.\d+\.\d+"))
+            {
+                return false;
+            }
+            // Extract build type (e.g., 'f' from "2020.1.0f1" or "6000.0.58f2")
+            var buildSplit = Regex.Replace(stringVersion, @"\d", "").Split(new[] { "." }, StringSplitOptions.RemoveEmptyEntries);
+            if (buildSplit.Length == 0)
+            {
+                return false;
+            }
+            // Parse version components (e.g., [2020, 1, 0, 1] or [6000, 0, 58, 2])
+            // Supports Unity 2.x through Unity 6 (6000.x) and beyond
+            var versionSplit = Regex.Replace(stringVersion, @"\D", ".").Split(new[] { "." }, StringSplitOptions.RemoveEmptyEntries);
+            var parsed = new int[versionSplit.Length];
+            for (int i = 0; i < versionSplit.Length; i++)
+            {
+                if (!int.TryParse(versionSplit[i], out parsed[i]))
+                {
+                    return false;
+                }
+            }
+            version = parsed;
+            buildType = new BuildType(buildSplit[0]);
+            return true;
         }
 
         private SerializedType ReadSerializedType(bool isRefType)

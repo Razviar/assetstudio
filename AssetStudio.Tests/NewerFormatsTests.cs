@@ -332,6 +332,288 @@ namespace AssetStudio.Tests
             Assert.Equal("ABCDEFGHIJK", Encoding.ASCII.GetString(((MemoryStream)file.stream).ToArray()));
         }
 
+        // --- Bundle fixes from AssetStudioMod: blocks info at the end, 2019.4 padding, decompressed size checks
+
+        private const ushort Lzma = 1;
+        private const ushort Zstd = 5;
+
+        private sealed record BundleBlock(byte[] Stored, uint Size, ushort Flags = 0)
+        {
+            public static BundleBlock Raw(string text) => new(Encoding.ASCII.GetBytes(text), (uint)text.Length);
+        }
+
+        // A UnityFS bundle of format 6 or 7 with one file made of its blocks
+        private sealed class FsBundle
+        {
+            public uint Format = 6;
+            public string Revision = "2019.4.40f1";
+            public bool InfoAtEnd;
+            public bool LzmaInfo;
+            public bool PadHeader;          // zeros to 16 bytes after the header (always from format 7)
+            public uint? InfoSizeClaim;     // the blocks info's size written in the header, when not its real size
+            public long? SizeField;         // the bundle size written in the header, when not the real one
+            public byte[] InfoHash = new byte[16];
+            public string FileName = "CAB-test";
+            public List<BundleBlock> Blocks = new();
+
+            public byte[] Build()
+            {
+                var info = new UnityBytes().Raw(InfoHash).BE32((uint)Blocks.Count);
+                foreach (var block in Blocks)
+                {
+                    info.BE32(block.Size).BE32((uint)block.Stored.Length).BE16(block.Flags);
+                }
+                info.BE32(1).BE64(0).BE64(Blocks.Sum(x => x.Size)).BE32(4).CStr(FileName);
+                var infoBytes = info.ToArray();
+                var claim = InfoSizeClaim ?? (uint)infoBytes.Length;
+                var stored = LzmaInfo ? LzmaBytes(infoBytes, endMarker: claim != infoBytes.Length) : infoBytes;
+                var flags = 0x40u | (LzmaInfo ? Lzma : 0u) | (InfoAtEnd ? 0x80u : 0u);
+
+                byte[] Assemble(long size)
+                {
+                    var b = new UnityBytes().CStr("UnityFS").BE32(Format).CStr("5.x.x").CStr(Revision)
+                        .BE64(size).BE32((uint)stored.Length).BE32(claim).BE32(flags);
+                    if (Format >= 7 || PadHeader)
+                    {
+                        b.Align(16);
+                    }
+                    if (!InfoAtEnd)
+                    {
+                        b.Raw(stored);
+                    }
+                    foreach (var block in Blocks)
+                    {
+                        b.Raw(block.Stored);
+                    }
+                    if (InfoAtEnd)
+                    {
+                        b.Raw(stored);
+                    }
+                    return b.ToArray();
+                }
+                var length = Assemble(0).Length;
+                return Assemble(SizeField ?? length);
+            }
+        }
+
+        private static byte[] LzmaBytes(byte[] data, bool endMarker = false)
+        {
+            var encoder = new SevenZip.Compression.LZMA.Encoder();
+            encoder.SetCoderProperties(new[] { SevenZip.CoderPropID.DictionarySize, SevenZip.CoderPropID.EndMarker }, new object[] { 1 << 16, endMarker });
+            var output = new MemoryStream();
+            encoder.WriteCoderProperties(output);
+            encoder.Code(new MemoryStream(data), output, data.Length, -1, null);
+            return output.ToArray();
+        }
+
+        private static byte[] ZstdBytes(byte[] data)
+        {
+            using var compressor = new ZstdSharp.Compressor();
+            return compressor.Wrap(data).ToArray();
+        }
+
+        private BundleFile ReadBundle(byte[] bytes) => ReadBundle(new MemoryStream(bytes));
+
+        private BundleFile ReadBundle(Stream stream)
+        {
+            using var reader = new FileReader(Path.Combine(root, "test.bundle"), stream, true);
+            return new BundleFile(reader, GameManager.GetGame(GameType.Normal));
+        }
+
+        private static string Contents(BundleFile bundle, string fileName = "CAB-test")
+        {
+            var file = Assert.Single(bundle.fileList);
+            Assert.Equal(fileName, file.fileName);
+            return Encoding.ASCII.GetString(((MemoryStream)file.stream).ToArray());
+        }
+
+        // Theirs 585b69f: the blocks info ends where the bundle ends, which is not always the end of the stream
+        [Theory]
+        [InlineData(6u)]
+        [InlineData(7u)]
+        public void Bundle_BlocksInfoAtTheEnd_IsReadFromTheEndOfTheBundle(uint format)
+        {
+            var bundle = new FsBundle { Format = format, InfoAtEnd = true, LzmaInfo = true, Blocks = { BundleBlock.Raw("ABCDE") } }.Build();
+            var padded = bundle.Concat(Enumerable.Repeat((byte)0xEE, 48)).ToArray();
+
+            Assert.Equal("ABCDE", Contents(ReadBundle(padded)));
+        }
+
+        [Fact]
+        public void Bundle_BlocksInfoAtTheEnd_OfEachBundleInABlockFile()
+        {
+            var first = new FsBundle { InfoAtEnd = true, LzmaInfo = true, FileName = "CAB-first", Blocks = { BundleBlock.Raw("first bundle") } }.Build();
+            var second = new FsBundle { InfoAtEnd = true, LzmaInfo = true, FileName = "CAB-second", Blocks = { BundleBlock.Raw("second") } }.Build();
+            using var stream = new OffsetStream(new MemoryStream(first.Concat(second).ToArray()), 0);
+
+            var read = new List<string>();
+            foreach (var offset in new[] { 0L, first.Length })
+            {
+                stream.Offset = offset;
+                var bundle = ReadBundle(stream);
+                read.Add(bundle.fileList.Single().fileName + ":" + Contents(bundle, bundle.fileList.Single().fileName));
+            }
+
+            Assert.Equal(new[] { "CAB-first:first bundle", "CAB-second:second" }, read);
+        }
+
+        // A bundle size that does not fit the stream: read the blocks info from the end of the stream, as before
+        [Theory]
+        [InlineData(0L)]
+        [InlineData(1L << 40)]
+        public void Bundle_BlocksInfoAtTheEnd_SizeThatDoesNotFit_ReadsFromTheEndOfTheStream(long size)
+        {
+            var bundle = new FsBundle { InfoAtEnd = true, LzmaInfo = true, SizeField = size, Blocks = { BundleBlock.Raw("ABCDE") } }.Build();
+
+            Assert.Equal("ABCDE", Contents(ReadBundle(bundle)));
+        }
+
+        // Theirs 90ec395 + 4e991d8: some 2019.4 builds pad the header of a format 6 bundle to 16 bytes
+        [Theory]
+        [InlineData("2019.4.40f1", true, false)]
+        [InlineData("2019.4.40f1", false, false)]
+        [InlineData("2020.3.48f1", true, false)]
+        [InlineData("2019.4.40f1", true, true)]
+        [InlineData("2019.4.40f1", false, true)]
+        public void Bundle_Format6From2019_4_SkipsZeroPaddingAfterTheHeader(string revision, bool padded, bool infoAtEnd)
+        {
+            var bundle = new FsBundle { Revision = revision, PadHeader = padded, InfoAtEnd = infoAtEnd, LzmaInfo = true, Blocks = { BundleBlock.Raw("ABCDE") } };
+
+            Assert.Equal("ABCDE", Contents(ReadBundle(bundle.Build())));
+        }
+
+        // Before 2019.4 zeros after the header are data: here, the first block's (the header is 50 bytes, so
+        // the 14 bytes up to 64 would be taken for padding)
+        [Fact]
+        public void Bundle_Format6Before2019_4_DoesNotLookForPadding()
+        {
+            var data = new string('\0', 16) + "ABCD";
+            var bundle = new FsBundle { Revision = "2019.3.15f1", InfoAtEnd = true, Blocks = { BundleBlock.Raw(data) } };
+
+            Assert.Equal(data, Contents(ReadBundle(bundle.Build())));
+        }
+
+        // Uncompressed blocks info right after the header (flags exactly 0x40) starts with a hash that can be all zeros
+        [Fact]
+        public void Bundle_Format6_UncompressedBlocksInfo_IsNotTakenForPadding()
+        {
+            var bundle = new FsBundle { Revision = "2019.4.40f1", Blocks = { BundleBlock.Raw("ABCDE") } };
+
+            Assert.Equal("ABCDE", Contents(ReadBundle(bundle.Build())));
+        }
+
+        // Theirs c20c07b: a block or blocks info that decompresses to another size than the header says is an error
+        [Fact]
+        public void Bundle_LzmaBlock_ReadsWhenItsSizeMatches()
+        {
+            var data = Encoding.ASCII.GetBytes("lzma block lzma block lzma block");
+            var bundle = new FsBundle { Blocks = { new BundleBlock(LzmaBytes(data), (uint)data.Length, Lzma) } };
+
+            Assert.Equal("lzma block lzma block lzma block", Contents(ReadBundle(bundle.Build())));
+        }
+
+        [Fact]
+        public void Bundle_LzmaBlock_ShorterThanItsSize_Throws()
+        {
+            var data = Encoding.ASCII.GetBytes("lzma block lzma block lzma block");
+            var bundle = new FsBundle { Blocks = { new BundleBlock(LzmaBytes(data, endMarker: true), (uint)data.Length + 8, Lzma) } };
+
+            var e = Assert.Throws<IOException>(() => ReadBundle(bundle.Build()));
+            Assert.Contains("block 0", e.Message);
+        }
+
+        [Fact]
+        public void Bundle_LzmaBlocksInfo_ShorterThanItsSize_Throws()
+        {
+            var bundle = new FsBundle { LzmaInfo = true, InfoSizeClaim = 200, Blocks = { BundleBlock.Raw("ABCDE") } };
+
+            var e = Assert.Throws<IOException>(() => ReadBundle(bundle.Build()));
+            Assert.Contains("blocks info", e.Message);
+        }
+
+        [Fact]
+        public void Bundle_ZstdBlock_ReadsWhenItsSizeMatches()
+        {
+            var data = Encoding.ASCII.GetBytes("zstd block zstd block zstd block");
+            var bundle = new FsBundle { Blocks = { new BundleBlock(ZstdBytes(data), (uint)data.Length, Zstd) } };
+
+            Assert.Equal("zstd block zstd block zstd block", Contents(ReadBundle(bundle.Build())));
+        }
+
+        // Ours printed the error to the console and went on with the block short
+        [Fact]
+        public void Bundle_ZstdBlock_ShorterThanItsSize_Throws()
+        {
+            var data = Encoding.ASCII.GetBytes("zstd block zstd block zstd block");
+            var bundle = new FsBundle { Blocks = { new BundleBlock(ZstdBytes(data), (uint)data.Length + 8, Zstd) } };
+
+            Assert.Throws<IOException>(() => ReadBundle(bundle.Build()));
+        }
+
+        [Fact]
+        public void Bundle_ZstdBlock_LongerThanItsSize_Throws()
+        {
+            var data = Encoding.ASCII.GetBytes("zstd block zstd block zstd block");
+            var bundle = new FsBundle { Blocks = { new BundleBlock(ZstdBytes(data), (uint)data.Length - 8, Zstd) } };
+
+            Assert.ThrowsAny<Exception>(() => ReadBundle(bundle.Build()));
+        }
+
+        // --- Theirs efca2a7: a Unity version that does not parse is read as a stripped one
+
+        [Theory]
+        [InlineData("2019.4.40")]
+        [InlineData("")]
+        [InlineData("obfuscated")]
+        [InlineData("x.y.z")]
+        [InlineData("2019.4.99999999999f1")]
+        public void Version_ThatDoesNotParse_ReadsAsStripped(string version)
+        {
+            var builder = OneTextAsset(22, TextAsset());
+            builder.UnityVersion = version;
+
+            var file = SerializedFileBytes.Load(builder.Build(), SerializedFileBytes.Manager());
+
+            Assert.True(file.IsVersionStripped);
+            Assert.True(file.WasOriginallyStripped);
+            AssertRestOfFile(file);
+        }
+
+        [Theory]
+        [InlineData("6000.0.58f2", new[] { 6000, 0, 58, 2 })]
+        [InlineData("2018.4.36f1c1", new[] { 2018, 4, 36, 1, 1 })]
+        [InlineData("5.6.7p3", new[] { 5, 6, 7, 3 })]
+        public void Version_ThatParses_IsKept(string version, int[] expected)
+        {
+            var builder = OneTextAsset(22, TextAsset());
+            builder.UnityVersion = version;
+
+            var file = SerializedFileBytes.Load(builder.Build(), SerializedFileBytes.Manager());
+
+            Assert.False(file.IsVersionStripped);
+            Assert.Equal(version, file.unityVersion);
+            Assert.Equal(expected, file.version);
+        }
+
+        // The version given with --unity_version (or in the GUI) is used for it
+        [Fact]
+        public void Version_ThatDoesNotParse_TakesTheSpecifiedVersion()
+        {
+            var builder = OneTextAsset(22, TextAsset());
+            builder.UnityVersion = "obfuscated";
+            File.WriteAllBytes(Path.Combine(root, "level0"), builder.Build());
+            var manager = SerializedFileBytes.Manager();
+            manager.SpecifyUnityVersion = "2022.3.62f1";
+
+            manager.LoadFiles(root);
+
+            var file = Assert.Single(manager.assetsFileList);
+            Assert.Equal("2022.3.62f1", file.unityVersion);
+            Assert.Equal(new[] { 2022, 3, 62, 1 }, file.version);
+            Assert.Equal("hello", Assert.IsType<TextAsset>(Assert.Single(file.Objects)).m_Name);
+            manager.Clear();
+        }
+
         [Theory]
         [InlineData("archive:/CAB-1/CAB-1.resS", ClassIDType.Texture2D, new[] { "CAB-1.resS" })]
         [InlineData("archive:/CAB-1/CAB-1.resource", ClassIDType.AudioClip, new[] { "CAB-1.resource" })]

@@ -27,7 +27,11 @@ namespace AssetStudio.Tests
 
         // --- Sprite: 6000.5 drops m_IsPolygon (6000.5.0a3) and adds blend shapes to the render data (6000.5.0a7)
 
-        private static UnityBytes SpriteBytes(bool isPolygon, bool blendShapes)
+        // One secondary texture (texture PPtr 9, the name as an aligned string), or none
+        private static UnityBytes SecondaryTextures(UnityBytes b, string name) =>
+            name == null ? b.I32(0) : b.I32(1).PPtr(9).Str(name);
+
+        private static UnityBytes SpriteBytes(bool isPolygon, bool blendShapes, string secondaryTexture = null)
         {
             var b = new UnityBytes().Str("sprite")
                 .F32s(1, 2, 30, 40)            // m_Rect
@@ -44,7 +48,7 @@ namespace AssetStudio.Tests
                 .I32(0)                        // m_AtlasTags
                 .PPtr()                        // m_SpriteAtlas
                 .PPtr().PPtr()                 // m_RD: texture, alphaTexture
-                .I32(0)                        // secondaryTextures
+                .Do(x => SecondaryTextures(x, secondaryTexture))
                 .I32(0)                        // m_SubMeshes
                 .I32(0).Align()                // m_IndexBuffer
                 .EmptyVertexData()
@@ -83,10 +87,29 @@ namespace AssetStudio.Tests
             AssertAtEnd(reader);
         }
 
+        // A secondary texture's name is an aligned string (AssetStudioMod 75ebe67), not a null-terminated one
+        [Theory]
+        [InlineData("2022.3.62f1", "_NormalMap")]
+        [InlineData("6000.5.0f1", "_NormalMap")]
+        [InlineData("6000.5.0f1", "_MaskTex")]
+        public void Sprite_SecondaryTextureName(string version, string name)
+        {
+            var newer = AtLeast(version, 6000, 5);
+            var reader = Reader(version, SpriteBytes(isPolygon: !newer, blendShapes: newer, secondaryTexture: name), ClassIDType.Sprite);
+
+            var sprite = new Sprite(reader);
+
+            var secondary = Assert.Single(sprite.m_RD.secondaryTextures);
+            Assert.Equal(name, secondary.name);
+            Assert.Equal(9, secondary.texture.m_PathID);
+            Assert.Equal(0.5f, sprite.m_RD.downscaleMultiplier);
+            AssertAtEnd(reader);
+        }
+
         // --- SpriteAtlas: 6000.5 adds m_Guid (6000.5.0a4); 6000.6 drops the packed sprite lists and keeps each
         // sprite's instance data in its render data (6000.6.0a3)
 
-        private static UnityBytes SpriteAtlasBytes(bool packedSprites, bool instanceData, bool guid)
+        private static UnityBytes SpriteAtlasBytes(bool packedSprites, bool instanceData, bool guid, string secondaryTexture = null)
         {
             var b = new UnityBytes().Str("atlas");
             if (packedSprites)
@@ -101,7 +124,7 @@ namespace AssetStudio.Tests
                 .F32s(1, 1, 0, 0)              // uvTransform
                 .F32(0.25f)                    // downscaleMultiplier
                 .U32(0)                        // settingsRaw
-                .I32(0).Align();               // secondaryTextures
+                .Do(x => SecondaryTextures(x, secondaryTexture)).Align();
             if (instanceData)
             {
                 b.Str("instance")
@@ -148,6 +171,26 @@ namespace AssetStudio.Tests
             Assert.Equal(instances ? "instance" : null, data.spriteInstanceData?.spriteName);
             Assert.Equal(instances ? 0xFF00FF00u : (uint?)null, data.spriteInstanceData?.spriteBones.Single().color);
             Assert.True(atlas.m_IsVariant);
+            Assert.Equal(guid ? AtlasGuid : Guid.Empty, atlas.m_Guid);
+            AssertAtEnd(reader);
+        }
+
+        [Theory]
+        [InlineData("6000.4.0f1")]
+        [InlineData("6000.6.0f1")]
+        public void SpriteAtlas_SecondaryTextureName(string version)
+        {
+            var guid = AtLeast(version, 6000, 5);
+            var instances = AtLeast(version, 6000, 6);
+            var reader = Reader(version, SpriteAtlasBytes(!instances, instances, guid, secondaryTexture: "_NormalMap"), ClassIDType.SpriteAtlas);
+
+            var atlas = new SpriteAtlas(reader);
+
+            var data = Assert.Single(atlas.m_RenderDataMap).Value;
+            var secondary = Assert.Single(data.secondaryTextures);
+            Assert.Equal("_NormalMap", secondary.name);
+            Assert.Equal(9, secondary.texture.m_PathID);
+            Assert.Equal(instances ? "instance" : null, data.spriteInstanceData?.spriteName);
             Assert.Equal(guid ? AtlasGuid : Guid.Empty, atlas.m_Guid);
             AssertAtEnd(reader);
         }

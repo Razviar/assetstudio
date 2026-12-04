@@ -117,10 +117,13 @@ namespace AssetStudio
 
         private bool HasUncompressedDataHash = true;
         private bool HasBlockInfoNeedPaddingAtStart = true;
+        // Where the bundle starts in the reader's stream: m_Header.size counts from here
+        private readonly long bundleStart;
 
         public BundleFile(FileReader reader, Game game)
         {
             Game = game;
+            bundleStart = reader.Position;
             m_Header = ReadBundleHeader(reader);
             switch (m_Header.signature)
             {
@@ -414,10 +417,22 @@ namespace AssetStudio
             {
                 reader.AlignStream(16);
             }
+            else if (m_Header.version < 7 && m_Header.signature == "UnityFS" && !Game.Type.IsSRGroup()
+                && m_Header.flags != ArchiveFlags.BlocksAndDirectoryInfoCombined && RevisionIsAtLeast(2019, 4))
+            {
+                // Some 2019.4 builds pad the header to 16 bytes but still write format 6:
+                // skip the padding only when it is all zeros (as AssetStudioMod does)
+                var preAlign = reader.Position;
+                var padding = reader.ReadBytes((int)((16 - preAlign % 16) % 16));
+                if (padding.Any(x => x != 0))
+                {
+                    reader.Position = preAlign;
+                }
+            }
             if ((m_Header.flags & ArchiveFlags.BlocksInfoAtTheEnd) != 0) //kArchiveBlocksInfoAtTheEnd
             {
                 var position = reader.Position;
-                reader.Position = reader.BaseStream.Length - m_Header.compressedBlocksInfoSize;
+                reader.Position = BlocksInfoAtTheEndPosition(reader);
                 blocksInfoBytes = reader.ReadBytes((int)m_Header.compressedBlocksInfoSize);
                 reader.Position = position;
             }
@@ -444,6 +459,7 @@ namespace AssetStudio
                         {
                             SevenZipHelper.StreamDecompress(blocksInfoCompressedStream, blocksInfoUncompresseddStream, m_Header.compressedBlocksInfoSize, m_Header.uncompressedBlocksInfoSize);
                         }
+                        CheckDecompressedSize("Lzma", "blocks info", blocksInfoUncompresseddStream.Length, uncompressedSize);
                         blocksInfoUncompresseddStream.Position = 0;
                         break;
                     }
@@ -565,7 +581,9 @@ namespace AssetStudio
                                 var ms = new MemoryStream(compressedBytesSpan.ToArray());
                                 compressedStream = ms;
                             }
+                            var blockStart = blocksStream.Position;
                             SevenZipHelper.StreamDecompress(compressedStream, blocksStream, blockInfo.compressedSize, blockInfo.uncompressedSize);
+                            CheckDecompressedSize("Lzma", $"block {i}", blocksStream.Position - blockStart, blockInfo.uncompressedSize);
                             break;
                         }
                     case CompressionType.Lz4: //LZ4
@@ -700,10 +718,6 @@ namespace AssetStudio
                                 }
                                 blocksStream.Write(uncompressedBytes.ToArray(), 0, uncompressedSize);
                             }
-                            catch (Exception ex)
-                            {
-                                Console.WriteLine($"Zstd decompression error:\n{ex}");
-                            }
                             finally
                             {
                                 ArrayPool<byte>.Shared.Return(compressedBytes, true);
@@ -716,6 +730,39 @@ namespace AssetStudio
                 }
             }
             blocksStream.Position = 0;
+        }
+
+        // The blocks info at the end sits at the end of the bundle, which is not always the end of the stream:
+        // the file can be padded, and a block file holds more bundles after this one
+        private long BlocksInfoAtTheEndPosition(FileReader reader)
+        {
+            var bundleEnd = bundleStart + m_Header.size;
+            var position = bundleEnd - m_Header.compressedBlocksInfoSize;
+            if (m_Header.size > 0 && bundleEnd <= reader.BaseStream.Length && position >= reader.Position)
+            {
+                return position;
+            }
+            Logger.Warning($"Bundle size {m_Header.size} does not fit {reader.FileName}: reading its blocks info from the end of the file");
+            return reader.BaseStream.Length - m_Header.compressedBlocksInfoSize;
+        }
+
+        private static void CheckDecompressedSize(string compression, string what, long numWrite, long expected)
+        {
+            if (numWrite != expected)
+            {
+                throw new IOException($"{compression} decompression error in {what}, write {numWrite} bytes but expected {expected} bytes");
+            }
+        }
+
+        // The header's Unity revision is at least major.minor (false when it does not parse)
+        private bool RevisionIsAtLeast(int major, int minor)
+        {
+            var match = Regex.Match(m_Header.unityRevision ?? "", @"^(\d+)\.(\d+)");
+            if (!match.Success || !int.TryParse(match.Groups[1].Value, out var revMajor) || !int.TryParse(match.Groups[2].Value, out var revMinor))
+            {
+                return false;
+            }
+            return revMajor > major || (revMajor == major && revMinor >= minor);
         }
 
         public int[] ParseVersion()
