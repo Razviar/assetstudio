@@ -1,6 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.IO;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Text;
 
 namespace AssetStudio
@@ -14,6 +17,12 @@ namespace AssetStudio
         {
             firstSubMesh = reader.ReadUInt16();
             subMeshCount = reader.ReadUInt16();
+        }
+
+        public StaticBatchInfo(OrderedDictionary type)
+        {
+            firstSubMesh = Convert.ToUInt16(type["firstSubMesh"]);
+            subMeshCount = Convert.ToUInt16(type["subMeshCount"]);
         }
     }
 
@@ -259,6 +268,74 @@ namespace AssetStudio
             if (version[0] > 6000 || (version[0] == 6000 && version[1] >= 3)) //6000.3 and up
             {
                 var m_MaskInteraction = reader.ReadInt32();
+            }
+        }
+
+        // From a type tree read of the object (TypeTreeHelper.ReadType): the fields the rest of the code uses
+        protected Renderer(ObjectReader reader, OrderedDictionary type) : base(reader, type)
+        {
+            if (type["m_Materials"] is not List<object> materials)
+            {
+                throw new InvalidDataException("No m_Materials in the type tree read");
+            }
+            m_Materials = materials.Select(x => new PPtr<Material>(x as OrderedDictionary, assetsFile)).ToList();
+            if (type["m_StaticBatchInfo"] is OrderedDictionary staticBatchInfo) //5.5 and up
+            {
+                m_StaticBatchInfo = new StaticBatchInfo(staticBatchInfo);
+            }
+            if (type["m_SubsetIndices"] is List<object> subsetIndices) //5.4 down
+            {
+                m_SubsetIndices = subsetIndices.Select(x => Convert.ToUInt32(x)).ToArray();
+            }
+        }
+
+        // Reads a renderer field by field (readFields), and again from the file's type tree (readTypeTree) when that
+        // read throws or does not end at the object's end. Either means the object's layout is not the one the reader
+        // knows (a Unity version or a game's own fields), and what it read cannot be trusted: models came out without
+        // their meshes or bones (#4, #11). A renderer the field-by-field read gets right never takes the type tree
+        // path. Without a type tree, or when the type tree read fails too, the object ends as that read left it: its
+        // exception, or what it read.
+        protected static T Read<T>(ObjectReader reader, Func<ObjectReader, T> readFields, Func<ObjectReader, OrderedDictionary, T> readTypeTree) where T : Renderer
+        {
+            var m_Type = reader.serializedType?.m_Type;
+            if (m_Type?.m_Nodes == null || m_Type.m_Nodes.Count == 0)
+            {
+                return readFields(reader);
+            }
+
+            var end = reader.byteStart + reader.byteSize;
+            T renderer = null;
+            ExceptionDispatchInfo failure = null;
+            try
+            {
+                renderer = readFields(reader);
+                if (reader.Position == end)
+                {
+                    return renderer;
+                }
+            }
+            catch (Exception e)
+            {
+                failure = ExceptionDispatchInfo.Capture(e);
+            }
+
+            var what = $"{reader.type} PathID {reader.m_PathID} in {reader.assetsFile.fileName}";
+            var why = failure?.SourceException.Message ?? $"it ended at byte {reader.Position - reader.byteStart} of {reader.byteSize}";
+            Logger.Debug($"{what}: the built-in reader does not fit ({why}), reading it from the type tree");
+            try
+            {
+                var type = TypeTreeHelper.ReadType(m_Type, reader);
+                if (reader.Position != end)
+                {
+                    throw new InvalidDataException($"it ended at byte {reader.Position - reader.byteStart} of {reader.byteSize}");
+                }
+                return readTypeTree(reader, type);
+            }
+            catch (Exception e)
+            {
+                Logger.Warning($"{what}: the type tree read failed too ({e.Message})");
+                failure?.Throw();
+                return renderer;
             }
         }
 

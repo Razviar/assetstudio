@@ -26,8 +26,21 @@ padding, so a reader without them was still in step on 2023.2.)
 The gates compare `version[0]` and `version[1]` (2023.2, 2023.3, 6000.2, 6000.3), so an alpha build of one of these
 minors (2023.2.0a6, 2023.3.0a3, 6000.2.0a1, 6000.3.0a2) still has the older layout and is not handled.
 
-`SkinnedMeshRenderer.cs` and `MeshRenderer.cs` were compared with the dumps and needed no change: their own fields do
-not differ between 2022.3 and 6000.5. `MeshRenderer` leaves its last field `m_EnlightenVertexStream` unread, as before.
+The own fields of `SkinnedMeshRenderer` and `MeshRenderer` do not differ between 2022.3 and 6000.5. Since the
+type-tree fallback (below), both are read to the end of the object, because a read that stops short now counts as a
+layout the reader does not know: `MeshRenderer` reads `m_AdditionalVertexStreams` from 5.0 and `m_EnlightenVertexStream`
+from 2020.1, and `SkinnedMeshRenderer` reads `m_RootBone` (3.5 and up) and `m_AABB` / `m_DirtyAABB` (3.4 and up) for
+every game, not only the Genshin group. Outside that group a tail that runs past the object is left out, as it was.
+
+### Type-tree fallback (`Renderer.Read`)
+
+A renderer is read field by field first. When that read throws, or does not end exactly at the object's end, and the
+file has a type tree, the object is read again with `TypeTreeHelper.ReadType` and the fields the code uses (game
+object, materials, static batch info, subset indices, mesh, bones, blend shape weights, root bone, bounds) are taken
+from it. That covers Unity versions and games whose renderer layout the field reader does not know (issues #4, #11).
+Objects the field reader gets right never take this path: every Marvel Snap renderer (6000.0.58f2) ends at the
+object's end. Without a type tree, or when the tree read fails too (a Warning), the object stays as the field read
+left it.
 
 ## Shader (`AssetStudio/Classes/Shader.cs`)
 
