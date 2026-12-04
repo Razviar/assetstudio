@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 using System.Timers;
 using System.Windows.Forms;
 using static AssetStudio.GUI.Studio;
+using AssetStudio.GUI.Theming;
 using OpenTK.Graphics;
 using OpenTK.Mathematics;
 using System.Text.RegularExpressions;
@@ -81,18 +82,22 @@ namespace AssetStudio.GUI
 
         private GUILogger logger;
 
-        public MainForm()
+        private readonly string[] startupPaths;
+
+        public MainForm(string[] startupPaths = null)
         {
+            this.startupPaths = startupPaths;
             Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
             // Loading and exporting run on thread-pool threads too: give them the same number format
             CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-US");
             InitializeComponent();
-            Text = $"Studio v{Application.ProductVersion}";
+            Text = AppTitle();
             InitializeExportOptions();
             InitializeProgressBar();
             InitializeLogger();
             InitalizeOptions();
             FMODinit();
+            InitializeTheme();
 
             // Subscribe to version prompt event
             assetsManager.OnVersionPrompt += AssetsManager_OnVersionPrompt;
@@ -108,9 +113,6 @@ namespace AssetStudio.GUI
             enableModelPreview.Checked = Properties.Settings.Default.enableModelPreview;
             modelsOnly.Checked = Properties.Settings.Default.modelsOnly;
             enableResolveDependencies.Checked = Properties.Settings.Default.enableResolveDependencies;
-            allowDuplicates.Checked = Properties.Settings.Default.allowDuplicates;
-            overwriteExisting.Checked = Properties.Settings.Default.overwriteExisting;
-            dropAlpha.Checked = Properties.Settings.Default.dropAlpha;
             skipContainer.Checked = Properties.Settings.Default.skipContainer;
             assetsManager.ResolveDependencies = enableResolveDependencies.Checked;
             SkipContainer = Properties.Settings.Default.skipContainer;
@@ -144,6 +146,54 @@ namespace AssetStudio.GUI
             }
             Logger.Flags = loggerEventType;
             Logger.FileLogging = enableFileLogging.Checked;
+        }
+
+        private static string AppTitle()
+        {
+            // ProductVersion is "2.6.2+<full commit hash>": show the short hash
+            var version = Application.ProductVersion;
+            var plus = version.IndexOf('+');
+            if (plus >= 0 && version.Length >= plus + 8)
+            {
+                version = $"{version[..plus]} ({version.Substring(plus + 1, 7)})";
+            }
+            return $"AssetStudio v{version}";
+        }
+
+        private void InitializeTheme()
+        {
+            var themeMenu = new ToolStripMenuItem("Theme");
+            foreach (var mode in Enum.GetValues<ThemeMode>())
+            {
+                var item = new ToolStripMenuItem(mode == ThemeMode.System ? "Follow Windows" : mode.ToString()) { Tag = mode, Checked = mode == Theme.Mode };
+                item.Click += (_, _) =>
+                {
+                    Properties.Settings.Default.theme = mode.ToString();
+                    Properties.Settings.Default.Save();
+                    foreach (ToolStripMenuItem other in themeMenu.DropDownItems)
+                    {
+                        other.Checked = (ThemeMode)other.Tag == mode;
+                    }
+                    Theme.SetMode(mode);
+                };
+                themeMenu.DropDownItems.Add(item);
+            }
+            optionsToolStripMenuItem.DropDownItems.Add(new ToolStripSeparator());
+            optionsToolStripMenuItem.DropDownItems.Add(themeMenu);
+            // The info badge shows only once an asset has info to show
+            assetInfoLabel.Visible = false;
+            Theme.Apply(this);
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            // Files and folders given on the command line, or dropped on the exe, open at start
+            var paths = startupPaths?.Where(x => File.Exists(x) || Directory.Exists(x)).ToArray();
+            if (paths?.Length > 0)
+            {
+                LoadPaths(paths);
+            }
         }
 
         private void InitializeProgressBar()
@@ -206,6 +256,8 @@ namespace AssetStudio.GUI
                 inputDialog.FormBorderStyle = FormBorderStyle.FixedDialog;
                 inputDialog.MaximizeBox = false;
                 inputDialog.MinimizeBox = false;
+                inputDialog.AutoScaleDimensions = new SizeF(7F, 15F);
+                inputDialog.AutoScaleMode = AutoScaleMode.Font;
 
                 var label = new Label
                 {
@@ -229,7 +281,7 @@ namespace AssetStudio.GUI
                     Location = new Point(25, 145),
                     Width = 450,
                     Height = 30,
-                    ForeColor = SystemColors.GrayText,
+                    Tag = "muted",
                     AutoSize = false
                 };
 
@@ -258,6 +310,7 @@ namespace AssetStudio.GUI
                 inputDialog.Controls.Add(cancelButton);
                 inputDialog.AcceptButton = okButton;
                 inputDialog.CancelButton = cancelButton;
+                Theme.Apply(inputDialog);
 
                 var result = inputDialog.ShowDialog(this);
 
@@ -405,7 +458,7 @@ namespace AssetStudio.GUI
                 }
             }
 
-            Text = $"Studio v{Application.ProductVersion} - {productName} - {assetsManager.assetsFileList[0].unityVersion} - {assetsManager.assetsFileList[0].m_TargetPlatform}";
+            Text = $"{AppTitle()} - {productName} - {assetsManager.assetsFileList[0].unityVersion} - {assetsManager.assetsFileList[0].m_TargetPlatform}";
 
             assetListView.VirtualListSize = visibleAssets.Count;
 
@@ -583,7 +636,7 @@ namespace AssetStudio.GUI
                             }
                             else
                             {
-                                previewPanel.BackgroundImage = Properties.Resources.preview;
+                                previewPanel.BackgroundImage = null;
                                 previewPanel.BackgroundImageLayout = ImageLayout.Center;
                             }
                         }
@@ -865,7 +918,7 @@ namespace AssetStudio.GUI
 
         private void selectAsset(object sender, ListViewItemSelectionChangedEventArgs e)
         {
-            previewPanel.BackgroundImage = Properties.Resources.preview;
+            previewPanel.BackgroundImage = null;
             previewPanel.BackgroundImageLayout = ImageLayout.Center;
             classTextBox.Visible = false;
             assetInfoLabel.Visible = false;
@@ -1604,7 +1657,7 @@ namespace AssetStudio.GUI
 
         public void ResetForm()
         {
-            Text = $"Studio v{Application.ProductVersion}";
+            Text = AppTitle();
             assetsManager.Clear();
             assemblyLoader.Clear();
             exportableAssets.Clear();
@@ -1614,7 +1667,7 @@ namespace AssetStudio.GUI
             assetListView.Items.Clear();
             classesListView.Items.Clear();
             classesListView.Groups.Clear();
-            previewPanel.BackgroundImage = Properties.Resources.preview;
+            previewPanel.BackgroundImage = null;
             imageTexture?.Dispose();
             imageTexture = null;
             previewPanel.BackgroundImageLayout = ImageLayout.Center;
@@ -2293,21 +2346,6 @@ namespace AssetStudio.GUI
             Properties.Settings.Default.Save();
 
             assetsManager.ResolveDependencies = enableResolveDependencies.Checked;
-        }
-        private void allowDuplicates_CheckedChanged(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.allowDuplicates = allowDuplicates.Checked;
-            Properties.Settings.Default.Save();
-        }
-        private void overwriteExisting_CheckedChanged(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.overwriteExisting = overwriteExisting.Checked;
-            Properties.Settings.Default.Save();
-        }
-        private void dropAlpha_CheckedChanged(object sender, EventArgs e)
-        {
-            Properties.Settings.Default.dropAlpha = dropAlpha.Checked;
-            Properties.Settings.Default.Save();
         }
         private void skipContainer_CheckedChanged(object sender, EventArgs e)
         {

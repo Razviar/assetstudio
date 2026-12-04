@@ -33,7 +33,8 @@ AssetStudio.Utility/            Converters used by both programs
 └── AudioClipConverter.cs       Audio through FMOD
 
 AssetStudio.CLI/                Program.cs (Run, exit codes), Components/CommandLine.cs (options), Studio.cs, Exporter.cs
-AssetStudio.GUI/                MainForm.cs (window, asset list), Studio.cs (export), AssetBrowser.cs (AssetMap browser)
+AssetStudio.GUI/                MainForm.cs (window, asset list), Studio.cs (export), AssetBrowser.cs (AssetMap browser),
+                                Theming/ (light and dark palettes, owner-drawn lists, tabs, preview, menus)
 AssetStudio.FBXWrapper/         Managed side of FBX export
 AssetStudio.FBXNative/          Native FBX library (C++); prebuilt copies are in AssetStudio.GUI/Libraries
 AssetStudio.PInvoke/            Native DLL loading
@@ -59,6 +60,7 @@ LoadFiles / LoadFolder (AssetsManager)
 - **Shared streams**: objects of one file read from the same stream. `Object.cs` and `ResourceReader.cs` lock `reader.BaseStream` around every read of shared data, because export runs in parallel (`SharedStreamTests` covers it).
 - **Output names**: every exporter gets its path from `ExportPaths.TryReserve` (AssetStudio.Utility), which hands each path out once. Reservations last one export in the GUI and one whole run in the CLI: `Program.Run` resets them once, because the CLI exports each input file on its own. `--overwrite` / "Overwrite existing files" replaces only what an earlier run left. `ExportPaths` counts the skips by reason for the line `ExportPaths.Summary` writes after an export (`ExportPathsTests` covers it).
 - **Image alpha**: `ImageExtensions.WriteToStream` keeps the alpha channel unless `dropAlpha` is set. `--drop_alpha` (CLI, `Studio.DropAlpha`) and "Export images without alpha" (GUI, the `dropAlpha` setting) set it for Texture2D and Sprite exports, which are then written as RGB. Model exports (`ModelConverter`) always keep the alpha (`ImageExtensionsTests` covers it).
+- **GUI look**: `Theming/Theme.cs` styles a form and every control in it. Each form calls `Theme.Apply(this)` after `InitializeComponent`, and a new form must too, or it shows the system's grey in dark mode. The `theme` setting holds System, Light or Dark; `Theme.SetMode` restyles every open form. Detail lists are owner-drawn; `ListPainter` draws what owner drawing does not reach (group titles, the space below the rows, the header right of the last column). Column widths and grid rows are scaled to the display's DPI when a form is styled the first time. Export switches belong in the Export options dialog (`ExportOptions.cs`), not in the Options menu.
 - **A reader that throws**: `AssetsManager.ReadAssets` catches each object's failure and logs "Unable to load object"; the rest of the file still loads. Readers themselves do not catch: a wrong layout should fail loudly, not produce half an object.
 - **Type tree reads** (`TypeTreeHelper.ReadType`): a field that fails is logged as a warning, set to null, and the fields after it are left out, because the stream is out of step from there.
 

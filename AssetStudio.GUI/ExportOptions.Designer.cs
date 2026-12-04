@@ -66,6 +66,10 @@ namespace AssetStudio.GUI
             converttexture = new CheckBox();
             collectAnimations = new CheckBox();
             groupBox2 = new GroupBox();
+            groupBox3 = new GroupBox();
+            dropAlpha = new CheckBox();
+            allowDuplicates = new CheckBox();
+            overwriteExisting = new CheckBox();
             exportMaterials = new CheckBox();
             exportBlendShape = new CheckBox();
             exportAnimations = new CheckBox();
@@ -89,6 +93,7 @@ namespace AssetStudio.GUI
             ((System.ComponentModel.ISupportInitialize)key).BeginInit();
             panel1.SuspendLayout();
             groupBox2.SuspendLayout();
+            groupBox3.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)scaleFactor).BeginInit();
             ((System.ComponentModel.ISupportInitialize)boneSize).BeginInit();
             ((System.ComponentModel.ISupportInitialize)filterPrecision).BeginInit();
@@ -689,6 +694,56 @@ namespace AssetStudio.GUI
             eulerFilter.TabIndex = 3;
             eulerFilter.Text = "EulerFilter";
             eulerFilter.UseVisualStyleBackColor = true;
+            //
+            // groupBox3
+            //
+            groupBox3.Controls.Add(overwriteExisting);
+            groupBox3.Controls.Add(allowDuplicates);
+            groupBox3.Controls.Add(dropAlpha);
+            groupBox3.Location = new System.Drawing.Point(292, 259);
+            groupBox3.Margin = new Padding(4);
+            groupBox3.Name = "groupBox3";
+            groupBox3.Padding = new Padding(4);
+            groupBox3.Size = new System.Drawing.Size(380, 110);
+            groupBox3.TabIndex = 13;
+            groupBox3.TabStop = false;
+            groupBox3.Text = "Output";
+            //
+            // dropAlpha
+            //
+            dropAlpha.AutoSize = true;
+            dropAlpha.Location = new System.Drawing.Point(8, 24);
+            dropAlpha.Margin = new Padding(4);
+            dropAlpha.Name = "dropAlpha";
+            dropAlpha.Size = new System.Drawing.Size(185, 19);
+            dropAlpha.TabIndex = 0;
+            dropAlpha.Text = "Export images without alpha";
+            toolTip.SetToolTip(dropAlpha, "Writes Texture2D and Sprite images opaque, without their alpha channel.\r\nFor textures whose alpha is a mask for a shader rather than transparency.");
+            dropAlpha.UseVisualStyleBackColor = true;
+            //
+            // allowDuplicates
+            //
+            allowDuplicates.AutoSize = true;
+            allowDuplicates.Location = new System.Drawing.Point(8, 51);
+            allowDuplicates.Margin = new Padding(4);
+            allowDuplicates.Name = "allowDuplicates";
+            allowDuplicates.Size = new System.Drawing.Size(152, 19);
+            allowDuplicates.TabIndex = 1;
+            allowDuplicates.Text = "Allow duplicate names";
+            toolTip.SetToolTip(allowDuplicates, "Exports every asset that shares a name, as name (1), name (2)...\r\nOff: only the first of them is exported.");
+            allowDuplicates.UseVisualStyleBackColor = true;
+            //
+            // overwriteExisting
+            //
+            overwriteExisting.AutoSize = true;
+            overwriteExisting.Location = new System.Drawing.Point(8, 78);
+            overwriteExisting.Margin = new Padding(4);
+            overwriteExisting.Name = "overwriteExisting";
+            overwriteExisting.Size = new System.Drawing.Size(160, 19);
+            overwriteExisting.TabIndex = 2;
+            overwriteExisting.Text = "Overwrite existing files";
+            toolTip.SetToolTip(overwriteExisting, "Replaces files an earlier export left in the output folder.\r\nAssets of the same export never replace one another.");
+            overwriteExisting.UseVisualStyleBackColor = true;
             // 
             // toolTip
             // 
@@ -714,6 +769,7 @@ namespace AssetStudio.GUI
             CancelButton = Cancel;
             ClientSize = new System.Drawing.Size(677, 467);
             Controls.Add(Reset);
+            Controls.Add(groupBox3);
             Controls.Add(groupBox2);
             Controls.Add(groupBox1);
             Controls.Add(Cancel);
@@ -735,6 +791,8 @@ namespace AssetStudio.GUI
             panel1.PerformLayout();
             groupBox2.ResumeLayout(false);
             groupBox2.PerformLayout();
+            groupBox3.ResumeLayout(false);
+            groupBox3.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)scaleFactor).EndInit();
             ((System.ComponentModel.ISupportInitialize)boneSize).EndInit();
             ((System.ComponentModel.ISupportInitialize)filterPrecision).EndInit();
@@ -794,5 +852,9 @@ namespace AssetStudio.GUI
         private Button addTexNameButton;
         private Button removeTexNameButton;
         private CheckBox exportMaterials;
+        private GroupBox groupBox3;
+        private CheckBox dropAlpha;
+        private CheckBox allowDuplicates;
+        private CheckBox overwriteExisting;
     }
 }

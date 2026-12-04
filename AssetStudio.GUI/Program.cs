@@ -12,7 +12,7 @@ namespace AssetStudio.GUI
         ///  The main entry point for the application.
         /// </summary>
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
             Application.EnableVisualStyles();
@@ -27,7 +27,9 @@ namespace AssetStudio.GUI
                 Properties.Settings.Default.Save();
             }
 
-            Application.Run(new MainForm());
+            Theming.Theme.Initialize(Enum.TryParse<Theming.ThemeMode>(Properties.Settings.Default.theme, out var theme) ? theme : Theming.ThemeMode.System);
+
+            Application.Run(new MainForm(args));
         }
     }
 }
