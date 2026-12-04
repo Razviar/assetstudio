@@ -2,6 +2,7 @@
 using SixLabors.ImageSharp.Formats.Bmp;
 using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Tga;
+using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.PixelFormats;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -43,8 +44,14 @@ namespace AssetStudio
                         Compression = TgaCompression.None
                     });
                     break;
+                case ImageFormat.Webp:
+                    image.Save(stream, WebpLossless);
+                    break;
             }
         }
+
+        // Lossless, so a WebP holds the same pixels as the PNG would
+        private static readonly WebpEncoder WebpLossless = new WebpEncoder { FileFormat = WebpFileFormatType.Lossless };
 
         private static void WriteOpaque(Image<Rgb24> image, Stream stream, ImageFormat imageFormat)
         {
@@ -62,6 +69,9 @@ namespace AssetStudio
                         BitsPerPixel = TgaBitsPerPixel.Pixel24,
                         Compression = TgaCompression.None
                     });
+                    break;
+                case ImageFormat.Webp:
+                    image.Save(stream, WebpLossless);
                     break;
             }
         }

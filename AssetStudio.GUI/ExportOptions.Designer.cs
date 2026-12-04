@@ -60,6 +60,7 @@ namespace AssetStudio.GUI
             convertAudio = new CheckBox();
             panel1 = new Panel();
             totga = new RadioButton();
+            towebp = new RadioButton();
             tojpg = new RadioButton();
             topng = new RadioButton();
             tobmp = new RadioButton();
@@ -162,14 +163,14 @@ namespace AssetStudio.GUI
             groupBox1.Margin = new Padding(4);
             groupBox1.Name = "groupBox1";
             groupBox1.Padding = new Padding(4);
-            groupBox1.Size = new System.Drawing.Size(271, 433);
+            groupBox1.Size = new System.Drawing.Size(271, 457);
             groupBox1.TabIndex = 9;
             groupBox1.TabStop = false;
             groupBox1.Text = "Export";
             // 
             // removeTexNameButton
             // 
-            removeTexNameButton.Location = new System.Drawing.Point(186, 387);
+            removeTexNameButton.Location = new System.Drawing.Point(186, 411);
             removeTexNameButton.Name = "removeTexNameButton";
             removeTexNameButton.Size = new System.Drawing.Size(71, 23);
             removeTexNameButton.TabIndex = 41;
@@ -179,7 +180,7 @@ namespace AssetStudio.GUI
             // 
             // addTexNameButton
             // 
-            addTexNameButton.Location = new System.Drawing.Point(199, 358);
+            addTexNameButton.Location = new System.Drawing.Point(199, 382);
             addTexNameButton.Name = "addTexNameButton";
             addTexNameButton.Size = new System.Drawing.Size(42, 23);
             addTexNameButton.TabIndex = 13;
@@ -190,7 +191,7 @@ namespace AssetStudio.GUI
             // texNameComboBox
             // 
             texNameComboBox.FormattingEnabled = true;
-            texNameComboBox.Location = new System.Drawing.Point(8, 373);
+            texNameComboBox.Location = new System.Drawing.Point(8, 397);
             texNameComboBox.Name = "texNameComboBox";
             texNameComboBox.Size = new System.Drawing.Size(81, 23);
             texNameComboBox.TabIndex = 38;
@@ -199,7 +200,7 @@ namespace AssetStudio.GUI
             // label10
             // 
             label10.AutoSize = true;
-            label10.Location = new System.Drawing.Point(9, 355);
+            label10.Location = new System.Drawing.Point(9, 379);
             label10.Margin = new Padding(4, 0, 4, 0);
             label10.Name = "label10";
             label10.Size = new System.Drawing.Size(142, 15);
@@ -211,7 +212,7 @@ namespace AssetStudio.GUI
             texTypeComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
             texTypeComboBox.FormattingEnabled = true;
             texTypeComboBox.Items.AddRange(new object[] { "Diffuse", "NormalMap", "Specular", "Bump", "Ambient", "Emissive", "Reflection", "Displacement" });
-            texTypeComboBox.Location = new System.Drawing.Point(95, 373);
+            texTypeComboBox.Location = new System.Drawing.Point(95, 397);
             texTypeComboBox.Name = "texTypeComboBox";
             texTypeComboBox.Size = new System.Drawing.Size(79, 23);
             texTypeComboBox.TabIndex = 35;
@@ -223,7 +224,7 @@ namespace AssetStudio.GUI
             uvTypesComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
             uvTypesComboBox.FormattingEnabled = true;
             uvTypesComboBox.Items.AddRange(new object[] { "Diffuse", "NormalMap", "Specular", "Bump", "Ambient", "Emissive", "Reflection", "Displacement" });
-            uvTypesComboBox.Location = new System.Drawing.Point(89, 329);
+            uvTypesComboBox.Location = new System.Drawing.Point(89, 353);
             uvTypesComboBox.Name = "uvTypesComboBox";
             uvTypesComboBox.Size = new System.Drawing.Size(106, 23);
             uvTypesComboBox.TabIndex = 34;
@@ -232,7 +233,7 @@ namespace AssetStudio.GUI
             // uvEnabledCheckBox
             // 
             uvEnabledCheckBox.AutoSize = true;
-            uvEnabledCheckBox.Location = new System.Drawing.Point(201, 333);
+            uvEnabledCheckBox.Location = new System.Drawing.Point(201, 357);
             uvEnabledCheckBox.Name = "uvEnabledCheckBox";
             uvEnabledCheckBox.Size = new System.Drawing.Size(60, 19);
             uvEnabledCheckBox.TabIndex = 33;
@@ -245,7 +246,7 @@ namespace AssetStudio.GUI
             uvsComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
             uvsComboBox.FormattingEnabled = true;
             uvsComboBox.Items.AddRange(new object[] { "UV0", "UV1", "UV2", "UV3", "UV4", "UV5", "UV6", "UV7" });
-            uvsComboBox.Location = new System.Drawing.Point(8, 329);
+            uvsComboBox.Location = new System.Drawing.Point(8, 353);
             uvsComboBox.Name = "uvsComboBox";
             uvsComboBox.Size = new System.Drawing.Size(75, 23);
             uvsComboBox.TabIndex = 32;
@@ -255,7 +256,7 @@ namespace AssetStudio.GUI
             // canExportCheckBox
             // 
             canExportCheckBox.AutoSize = true;
-            canExportCheckBox.Location = new System.Drawing.Point(200, 287);
+            canExportCheckBox.Location = new System.Drawing.Point(200, 311);
             canExportCheckBox.Name = "canExportCheckBox";
             canExportCheckBox.Size = new System.Drawing.Size(60, 19);
             canExportCheckBox.TabIndex = 31;
@@ -266,7 +267,7 @@ namespace AssetStudio.GUI
             // label8
             // 
             label8.AutoSize = true;
-            label8.Location = new System.Drawing.Point(8, 267);
+            label8.Location = new System.Drawing.Point(8, 291);
             label8.Margin = new Padding(4, 0, 4, 0);
             label8.Name = "label8";
             label8.Size = new System.Drawing.Size(132, 15);
@@ -276,7 +277,7 @@ namespace AssetStudio.GUI
             // canParseCheckBox
             // 
             canParseCheckBox.AutoSize = true;
-            canParseCheckBox.Location = new System.Drawing.Point(140, 287);
+            canParseCheckBox.Location = new System.Drawing.Point(140, 311);
             canParseCheckBox.Name = "canParseCheckBox";
             canParseCheckBox.Size = new System.Drawing.Size(54, 19);
             canParseCheckBox.TabIndex = 29;
@@ -289,7 +290,7 @@ namespace AssetStudio.GUI
             typesComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
             typesComboBox.FormattingEnabled = true;
             typesComboBox.Items.AddRange(new object[] { ClassIDType.Animation, ClassIDType.AnimationClip, ClassIDType.Animator, ClassIDType.AnimatorController, ClassIDType.AnimatorOverrideController, ClassIDType.AssetBundle, ClassIDType.AudioClip, ClassIDType.Avatar, ClassIDType.Font, ClassIDType.GameObject, ClassIDType.IndexObject, ClassIDType.Material, ClassIDType.Mesh, ClassIDType.MeshFilter, ClassIDType.MeshRenderer, ClassIDType.MiHoYoBinData, ClassIDType.MonoBehaviour, ClassIDType.MonoScript, ClassIDType.MovieTexture, ClassIDType.PlayerSettings, ClassIDType.RectTransform, ClassIDType.Shader, ClassIDType.SkinnedMeshRenderer, ClassIDType.Sprite, ClassIDType.SpriteAtlas, ClassIDType.TextAsset, ClassIDType.Texture2D, ClassIDType.Texture2DArray, ClassIDType.Transform, ClassIDType.VideoClip, ClassIDType.ResourceManager });
-            typesComboBox.Location = new System.Drawing.Point(7, 285);
+            typesComboBox.Location = new System.Drawing.Point(7, 309);
             typesComboBox.Name = "typesComboBox";
             typesComboBox.Size = new System.Drawing.Size(127, 23);
             typesComboBox.TabIndex = 28;
@@ -299,7 +300,7 @@ namespace AssetStudio.GUI
             // label6
             // 
             label6.AutoSize = true;
-            label6.Location = new System.Drawing.Point(7, 311);
+            label6.Location = new System.Drawing.Point(7, 335);
             label6.Margin = new Padding(4, 0, 4, 0);
             label6.Name = "label6";
             label6.Size = new System.Drawing.Size(119, 15);
@@ -321,7 +322,7 @@ namespace AssetStudio.GUI
             assetGroupOptions.DropDownStyle = ComboBoxStyle.DropDownList;
             assetGroupOptions.FormattingEnabled = true;
             assetGroupOptions.Items.AddRange(new object[] { "type name", "container path", "source file name", "do not group" });
-            assetGroupOptions.Location = new System.Drawing.Point(7, 240);
+            assetGroupOptions.Location = new System.Drawing.Point(7, 264);
             assetGroupOptions.Margin = new Padding(4);
             assetGroupOptions.Name = "assetGroupOptions";
             assetGroupOptions.Size = new System.Drawing.Size(173, 23);
@@ -330,7 +331,7 @@ namespace AssetStudio.GUI
             // label7
             // 
             label7.AutoSize = true;
-            label7.Location = new System.Drawing.Point(8, 221);
+            label7.Location = new System.Drawing.Point(8, 245);
             label7.Margin = new Padding(4, 0, 4, 0);
             label7.Name = "label7";
             label7.Size = new System.Drawing.Size(140, 15);
@@ -402,6 +403,7 @@ namespace AssetStudio.GUI
             // 
             // panel1
             // 
+            panel1.Controls.Add(towebp);
             panel1.Controls.Add(totga);
             panel1.Controls.Add(tojpg);
             panel1.Controls.Add(topng);
@@ -409,8 +411,19 @@ namespace AssetStudio.GUI
             panel1.Location = new System.Drawing.Point(24, 174);
             panel1.Margin = new Padding(4);
             panel1.Name = "panel1";
-            panel1.Size = new System.Drawing.Size(236, 38);
+            panel1.Size = new System.Drawing.Size(236, 62);
             panel1.TabIndex = 5;
+            // 
+            // towebp
+            // 
+            towebp.AutoSize = true;
+            towebp.Location = new System.Drawing.Point(4, 35);
+            towebp.Margin = new Padding(4);
+            towebp.Name = "towebp";
+            towebp.Size = new System.Drawing.Size(52, 19);
+            towebp.TabIndex = 5;
+            towebp.Text = "Webp";
+            towebp.UseVisualStyleBackColor = true;
             // 
             // totga
             // 
@@ -934,6 +947,7 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.RadioButton topng;
         private System.Windows.Forms.RadioButton tobmp;
         private System.Windows.Forms.RadioButton totga;
+        private System.Windows.Forms.RadioButton towebp;
         private System.Windows.Forms.CheckBox convertAudio;
         private System.Windows.Forms.Panel panel1;
         private System.Windows.Forms.GroupBox groupBox2;
