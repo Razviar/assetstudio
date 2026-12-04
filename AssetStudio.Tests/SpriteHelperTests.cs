@@ -537,5 +537,62 @@ namespace AssetStudio.Tests
             using var missing = sprite.GetImage(alphaMask: true);
             Assert.Equal(Png(off), Png(missing));
         }
+
+        // ---- keeping the sprite's own size (AssetStudioMod 79d192a) ----
+
+        // A 24x20 sprite whose 16x12 texture rect starts 3 px from its left and 5 px from its bottom: Unity trimmed
+        // the transparent border around it when it packed it
+        private static Sprite TrimmedSprite(SerializedFile file, Texture2D texture)
+        {
+            var sprite = MakeSprite(file, texture, 4, 6, 16, 12);
+            sprite.m_Rect = Rect(0, 0, 24, 20);
+            sprite.m_RD.textureRectOffset = new Vector2(3, 5);
+            SetQuad(sprite);
+            return sprite;
+        }
+
+        [Fact]
+        public void TrimmedSpriteIsItsTextureRectByDefault()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            var sprite = TrimmedSprite(file, texture);
+
+            using var image = sprite.GetImage();
+            AssertImage(Expected(texture, 4, 6, 16, 12), 16, 12, image);
+        }
+
+        [Fact]
+        public void KeepSizePutsTheTrimmedSpriteWhereItSitsInItsRect()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            var sprite = TrimmedSprite(file, texture);
+
+            using var image = sprite.GetImage(keepSize: true);
+            // Rows top-down: the trimmed rect's top is 20 - 5 - 12 = 3 rows down; everything around it is transparent
+            var trimmed = Expected(texture, 4, 6, 16, 12);
+            var expected = new Bgra32[24 * 20];
+            for (var row = 0; row < 12; row++)
+            {
+                for (var x = 0; x < 16; x++)
+                {
+                    expected[(3 + row) * 24 + 3 + x] = trimmed[row * 16 + x];
+                }
+            }
+            AssertImage(expected, 24, 20, image);
+        }
+
+        [Fact]
+        public void KeepSizeChangesNothingForASpriteThatWasNotTrimmed()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            var sprite = MakeSprite(file, texture, 4, 6, 16, 12);
+
+            using var plain = sprite.GetImage();
+            using var kept = sprite.GetImage(keepSize: true);
+            Assert.Equal(Png(plain), Png(kept));
+        }
     }
 }

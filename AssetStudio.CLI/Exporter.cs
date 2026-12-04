@@ -272,7 +272,7 @@ namespace AssetStudio.CLI
             var type = imageFormat;
             if (!TryExportFile(exportPath, item, "." + type.ToString().ToLower(), out var exportFullPath))
                 return false;
-            var image = ((Sprite)item.Asset).GetImage(Studio.SpriteAlphaMask);
+            var image = ((Sprite)item.Asset).GetImage(Studio.SpriteAlphaMask, Studio.KeepSpriteSize);
             if (image != null)
             {
                 using (image)

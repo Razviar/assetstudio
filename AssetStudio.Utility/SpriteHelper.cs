@@ -17,8 +17,10 @@ namespace AssetStudio
         /// The sprite's image, or null. With alphaMask, a sprite whose render data names an alpha texture (Unity's
         /// ETC1 split alpha: the alpha kept in a second texture) takes its alpha from that texture's red channel, as
         /// Unity's sprite shader does. A sprite without an alpha texture comes out the same either way.
+        /// With keepSize, a sprite whose transparent border Unity trimmed away when it packed it is put back in an
+        /// image of its own rect's size, where it sits in that rect; without, the image is the trimmed part only.
         /// </summary>
-        public static Image<Bgra32> GetImage(this Sprite m_Sprite, bool alphaMask = true)
+        public static Image<Bgra32> GetImage(this Sprite m_Sprite, bool alphaMask = true, bool keepSize = false)
         {
             // A sprite packed in a SpriteAtlas is cut from the atlas's render data. When the atlas has no entry for the
             // sprite, its texture is not loaded, or its rect is empty, the sprite's own render data is used instead
@@ -30,17 +32,17 @@ namespace AssetStudio
                 && spriteAtlasData.texture.TryGet(out var m_AtlasTexture2D))
             {
                 var atlasAlpha = alphaMask ? spriteAtlasData.alphaTexture : null;
-                return CutImage(m_Sprite, m_AtlasTexture2D, atlasAlpha, spriteAtlasData.textureRect, spriteAtlasData.textureRectOffset, spriteAtlasData.downscaleMultiplier, spriteAtlasData.settingsRaw);
+                return CutImage(m_Sprite, m_AtlasTexture2D, atlasAlpha, spriteAtlasData.textureRect, spriteAtlasData.textureRectOffset, spriteAtlasData.downscaleMultiplier, spriteAtlasData.settingsRaw, keepSize);
             }
             if (m_Sprite.m_RD.texture.TryGet(out var m_Texture2D))
             {
                 var alpha = alphaMask ? m_Sprite.m_RD.alphaTexture : null;
-                return CutImage(m_Sprite, m_Texture2D, alpha, m_Sprite.m_RD.textureRect, m_Sprite.m_RD.textureRectOffset, m_Sprite.m_RD.downscaleMultiplier, m_Sprite.m_RD.settingsRaw);
+                return CutImage(m_Sprite, m_Texture2D, alpha, m_Sprite.m_RD.textureRect, m_Sprite.m_RD.textureRectOffset, m_Sprite.m_RD.downscaleMultiplier, m_Sprite.m_RD.settingsRaw, keepSize);
             }
             return null;
         }
 
-        private static Image<Bgra32> CutImage(Sprite m_Sprite, Texture2D m_Texture2D, PPtr<Texture2D> alphaTexture, Rectf textureRect, Vector2 textureRectOffset, float downscaleMultiplier, SpriteSettings settingsRaw)
+        private static Image<Bgra32> CutImage(Sprite m_Sprite, Texture2D m_Texture2D, PPtr<Texture2D> alphaTexture, Rectf textureRect, Vector2 textureRectOffset, float downscaleMultiplier, SpriteSettings settingsRaw, bool keepSize)
         {
             var originalImage = m_Texture2D.ConvertToImage(false);
             if (originalImage != null)
@@ -113,11 +115,53 @@ namespace AssetStudio
 
                     //Rectangle
                     spriteImage.Mutate(x => x.Flip(FlipMode.Vertical));
-                    return spriteImage;
+                    return keepSize ? PlaceInSpriteRect(m_Sprite, spriteImage, textureRectOffset) : spriteImage;
                 }
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The trimmed sprite image (rows top-down) put where it sits in the sprite's own rect (ported from
+        /// AssetStudioMod 79d192a): textureRectOffset is where the trimmed rect starts in the sprite rect, from its
+        /// bottom left. Pixels are copied, not blended, so the colour under alpha 0 stays; the rest is transparent.
+        /// The image itself comes back when it already has the rect's size.
+        /// </summary>
+        private static Image<Bgra32> PlaceInSpriteRect(Sprite m_Sprite, Image<Bgra32> image, Vector2 textureRectOffset)
+        {
+            var width = (int)Math.Round(m_Sprite.m_Rect.width);
+            var height = (int)Math.Round(m_Sprite.m_Rect.height);
+            if (width <= 0 || height <= 0 || (long)width * height > 1 << 28 || (width == image.Width && height == image.Height))
+            {
+                return image;
+            }
+            var left = (int)Math.Round(textureRectOffset.X);
+            var top = height - (int)Math.Round(textureRectOffset.Y) - image.Height;
+            var canvas = new Image<Bgra32>(width, height);
+            image.ProcessPixelRows(canvas, (imageRows, canvasRows) =>
+            {
+                for (var y = 0; y < imageRows.Height; y++)
+                {
+                    var canvasY = top + y;
+                    if (canvasY < 0 || canvasY >= canvasRows.Height)
+                    {
+                        continue;
+                    }
+                    var imageRow = imageRows.GetRowSpan(y);
+                    var canvasRow = canvasRows.GetRowSpan(canvasY);
+                    for (var x = 0; x < imageRow.Length; x++)
+                    {
+                        var canvasX = left + x;
+                        if (canvasX >= 0 && canvasX < canvasRow.Length)
+                        {
+                            canvasRow[canvasX] = imageRow[x];
+                        }
+                    }
+                }
+            });
+            image.Dispose();
+            return canvas;
         }
 
         /// <summary>

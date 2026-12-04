@@ -56,6 +56,7 @@ namespace AssetStudio.CLI
                 Studio.RawResourceData = o.RawResourceData;
                 Studio.RawByteArray = o.RawByteArray;
                 Studio.SpriteAlphaMask = !o.NoAlphaMask;
+                Studio.KeepSpriteSize = o.KeepSpriteSize;
                 Studio.FileNameFormat = o.FileNameFormat;
                 Studio.StripPrefix = o.StripPrefix;
                 Studio.MaxExportTasks = o.MaxExportTasks;

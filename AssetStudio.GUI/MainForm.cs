@@ -1739,7 +1739,7 @@ namespace AssetStudio.GUI
 
         private void PreviewSprite(AssetItem assetItem, Sprite m_Sprite)
         {
-            var image = m_Sprite.GetImage(Properties.Settings.Default.spriteAlphaMask);
+            var image = m_Sprite.GetImage(Properties.Settings.Default.spriteAlphaMask, Properties.Settings.Default.keepSpriteSize);
             if (image != null)
             {
                 var bitmap = new DirectBitmap(image.ConvertToBytes(), image.Width, image.Height);

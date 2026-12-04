@@ -42,7 +42,7 @@ namespace AssetStudio.Tests
                 binder.NameFilter, binder.ContainerFilter, binder.ExcludeNameFilter, binder.ExcludeContainerFilter,
                 binder.PathIDFilter, binder.GroupAssetsType, binder.StripPrefix, binder.FileNameFormat,
                 binder.MaxExportTasks, binder.Extract, binder.GameName, binder.Input, binder.Output,
-                binder.DropAlpha, binder.NoAlphaMask
+                binder.DropAlpha, binder.NoAlphaMask, binder.KeepSpriteSize
             };
             return (binder, command.Parse(new[] { "in", "out", "--game", "Normal" }.Concat(options).ToArray()));
         }
@@ -139,6 +139,7 @@ namespace AssetStudio.Tests
             Assert.False(result.GetValueForOption(binder.DropAlpha));
             // Sprite alpha masks are applied unless --no_alpha_mask is given
             Assert.False(result.GetValueForOption(binder.NoAlphaMask));
+            Assert.False(result.GetValueForOption(binder.KeepSpriteSize));
         }
 
         [Fact]
@@ -147,6 +148,14 @@ namespace AssetStudio.Tests
             var (binder, result) = Parse("--no_alpha_mask");
             Assert.Empty(result.Errors);
             Assert.True(result.GetValueForOption(binder.NoAlphaMask));
+        }
+
+        [Fact]
+        public void KeepSpriteSize_IsAFlag()
+        {
+            var (binder, result) = Parse("--keep_sprite_size");
+            Assert.Empty(result.Errors);
+            Assert.True(result.GetValueForOption(binder.KeepSpriteSize));
         }
 
         [Fact]

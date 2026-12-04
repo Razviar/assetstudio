@@ -73,6 +73,7 @@ namespace AssetStudio.GUI
             rawResourceData = new CheckBox();
             rawByteArray = new CheckBox();
             spriteAlphaMask = new CheckBox();
+            keepSpriteSize = new CheckBox();
             fileNameFormatLabel = new Label();
             fileNameFormat = new ComboBox();
             maxExportTasksLabel = new Label();
@@ -109,7 +110,7 @@ namespace AssetStudio.GUI
             // 
             // OKbutton
             // 
-            OKbutton.Location = new System.Drawing.Point(480, 428);
+            OKbutton.Location = new System.Drawing.Point(480, 462);
             OKbutton.Margin = new Padding(4);
             OKbutton.Name = "OKbutton";
             OKbutton.Size = new System.Drawing.Size(88, 26);
@@ -121,7 +122,7 @@ namespace AssetStudio.GUI
             // Cancel
             // 
             Cancel.DialogResult = DialogResult.Cancel;
-            Cancel.Location = new System.Drawing.Point(576, 428);
+            Cancel.Location = new System.Drawing.Point(576, 462);
             Cancel.Margin = new Padding(4);
             Cancel.Name = "Cancel";
             Cancel.Size = new System.Drawing.Size(88, 26);
@@ -705,6 +706,7 @@ namespace AssetStudio.GUI
             //
             // groupBox3
             //
+            groupBox3.Controls.Add(keepSpriteSize);
             groupBox3.Controls.Add(spriteAlphaMask);
             groupBox3.Controls.Add(maxExportTasks);
             groupBox3.Controls.Add(maxExportTasksLabel);
@@ -719,7 +721,7 @@ namespace AssetStudio.GUI
             groupBox3.Margin = new Padding(4);
             groupBox3.Name = "groupBox3";
             groupBox3.Padding = new Padding(4);
-            groupBox3.Size = new System.Drawing.Size(380, 137);
+            groupBox3.Size = new System.Drawing.Size(380, 164);
             groupBox3.TabIndex = 13;
             groupBox3.TabStop = false;
             groupBox3.Text = "Output";
@@ -798,6 +800,18 @@ namespace AssetStudio.GUI
             toolTip.SetToolTip(spriteAlphaMask, "A sprite whose alpha Unity keeps in a second texture (ETC1 split alpha)\r\ntakes its alpha from it. Other sprites are the same either way.");
             spriteAlphaMask.UseVisualStyleBackColor = true;
             //
+            // keepSpriteSize
+            //
+            keepSpriteSize.AutoSize = true;
+            keepSpriteSize.Location = new System.Drawing.Point(8, 132);
+            keepSpriteSize.Margin = new Padding(4);
+            keepSpriteSize.Name = "keepSpriteSize";
+            keepSpriteSize.Size = new System.Drawing.Size(165, 19);
+            keepSpriteSize.TabIndex = 8;
+            keepSpriteSize.Text = "Keep original sprite sizes";
+            toolTip.SetToolTip(keepSpriteSize, "Exports each sprite at the size of its own rect, with the transparent border\r\nUnity trimmed off when it packed the sprite put back.");
+            keepSpriteSize.UseVisualStyleBackColor = true;
+            //
             // fileNameFormatLabel
             //
             fileNameFormatLabel.AutoSize = true;
@@ -849,7 +863,7 @@ namespace AssetStudio.GUI
             // 
             // Reset
             // 
-            Reset.Location = new System.Drawing.Point(300, 428);
+            Reset.Location = new System.Drawing.Point(300, 462);
             Reset.Name = "Reset";
             Reset.Size = new System.Drawing.Size(88, 26);
             Reset.TabIndex = 12;
@@ -863,7 +877,7 @@ namespace AssetStudio.GUI
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             CancelButton = Cancel;
-            ClientSize = new System.Drawing.Size(677, 467);
+            ClientSize = new System.Drawing.Size(677, 501);
             Controls.Add(Reset);
             Controls.Add(groupBox3);
             Controls.Add(groupBox2);
@@ -960,5 +974,6 @@ namespace AssetStudio.GUI
         private Label maxExportTasksLabel;
         private NumericUpDown maxExportTasks;
         private CheckBox spriteAlphaMask;
+        private CheckBox keepSpriteSize;
     }
 }
