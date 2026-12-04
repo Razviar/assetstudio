@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace AssetStudio
@@ -33,6 +34,31 @@ namespace AssetStudio
         public List<FileIdentifier> m_Externals;
         public List<SerializedType> m_RefTypes;
         public string userInformation;
+
+        // Format 23 and up: types whose tree is stored outside the file (size 0), by the tree's hash
+        private readonly Dictionary<string, List<SerializedType>> externalTypeTrees = new Dictionary<string, List<SerializedType>>(StringComparer.OrdinalIgnoreCase);
+        // Format 26 and up: the sub-trees that type trees share, by hash. Null for one stored outside the file.
+        private readonly Dictionary<string, TypeTreeInfo> sharedSubTrees = new Dictionary<string, TypeTreeInfo>(StringComparer.OrdinalIgnoreCase);
+        private bool typeTreesPending;
+
+        // A type tree's nodes and, from format 26, the hashes of the shared sub-trees its nodes stand for
+        internal sealed class TypeTreeInfo
+        {
+            public List<TypeTreeNode> Nodes;
+            public List<string> SubTreeHashes;
+        }
+
+        // Sub-trees with their own shared nodes spliced in, by hash
+        private readonly Dictionary<string, List<TypeTreeNode>> resolvedSubTrees = new Dictionary<string, List<TypeTreeNode>>(StringComparer.OrdinalIgnoreCase);
+
+        // A node with this type flag stands for a shared sub-tree: m_RefTypeHash is an index into the tree's sub-tree hashes
+        internal const int SharedSubTreeFlag = 0x20;
+
+        /// <summary>
+        /// Some type trees are not in this file yet: they are stored outside it, or use a shared sub-tree that is.
+        /// <see cref="ResolveTypeTrees"/> looks for them once every file is loaded.
+        /// </summary>
+        public bool HasPendingTypeTrees => typeTreesPending;
 
         /// <summary>
         /// Indicates if this file was originally loaded without version info (stripped).
@@ -85,6 +111,11 @@ namespace AssetStudio
 
             Logger.Verbose($"File {fileName} Info: {header}");
 
+            if (header.m_Version > SerializedFileFormatVersion.Latest)
+            {
+                Logger.Warning($"{fileName}: serialized file format {(int)header.m_Version} is newer than the newest this reader knows ({(int)SerializedFileFormatVersion.Latest}). Reading it as {(int)SerializedFileFormatVersion.Latest}.");
+            }
+
             // ReadMetadata
             if (m_FileEndianess == 0)
             {
@@ -95,6 +126,13 @@ namespace AssetStudio
             {
                 unityVersion = reader.ReadStringToNull();
                 Logger.Verbose($"Unity version {unityVersion}");
+                if (unityVersion != strippedVersion && !TryParseVersion(unityVersion, out _, out _))
+                {
+                    // An obfuscated version: read the file as a stripped one, so the version is
+                    // detected from the folder, taken from --unity_version or asked for
+                    Logger.Warning($"Unity version \"{unityVersion}\" of {reader.FileName} does not parse: reading it as a stripped version");
+                    unityVersion = strippedVersion;
+                }
                 // Track if the file was originally stripped
                 WasOriginallyStripped = (unityVersion == strippedVersion);
                 SetVersion(unityVersion);
@@ -248,6 +286,30 @@ namespace AssetStudio
                 }
             }
 
+            if (header.m_Version >= SerializedFileFormatVersion.SharedSubTreeSupport)
+            {
+                var subTreeCount = reader.ReadUInt32();
+                Logger.Verbose($"Found {subTreeCount} shared sub-trees");
+                for (uint i = 0; i < subTreeCount; i++)
+                {
+                    var hash = Convert.ToHexString(reader.ReadBytes(16));
+                    var size = reader.ReadUInt32();
+                    TypeTreeInfo info = null;
+                    if (size != 0)
+                    {
+                        var tree = new TypeTree { m_Nodes = new List<TypeTreeNode>() };
+                        var subTreeHashes = ReadTypeTreeInfo(reader, size, tree);
+                        info = new TypeTreeInfo { Nodes = tree.m_Nodes, SubTreeHashes = subTreeHashes };
+                        assetsManager?.sharedSubTrees.TryAdd(hash, info);
+                    }
+                    sharedSubTrees[hash] = info;
+                }
+            }
+            if (m_EnableTypeTree && header.m_Version >= SerializedFileFormatVersion.ExtractedTypeTreeSupport)
+            {
+                typeTreesPending = !ResolveSubTrees() || externalTypeTrees.Count > 0;
+            }
+
             if (header.m_Version >= SerializedFileFormatVersion.Unknown_5)
             {
                 userInformation = reader.ReadStringToNull();
@@ -260,15 +322,47 @@ namespace AssetStudio
         {
             if (stringVersion != strippedVersion)
             {
+                if (!TryParseVersion(stringVersion, out var parsedVersion, out var parsedBuildType))
+                {
+                    throw new FormatException($"Unity version \"{stringVersion}\" does not parse");
+                }
                 unityVersion = stringVersion;
-                // Extract build type (e.g., 'f' from "2020.1.0f1" or "6000.0.58f2")
-                var buildSplit = Regex.Replace(stringVersion, @"\d", "").Split(new[] { "." }, StringSplitOptions.RemoveEmptyEntries);
-                buildType = new BuildType(buildSplit[0]);
-                // Parse version components (e.g., [2020, 1, 0, 1] or [6000, 0, 58, 2])
-                // Supports Unity 2.x through Unity 6 (6000.x) and beyond
-                var versionSplit = Regex.Replace(stringVersion, @"\D", ".").Split(new[] { "." }, StringSplitOptions.RemoveEmptyEntries);
-                version = versionSplit.Select(int.Parse).ToArray();
+                buildType = parsedBuildType;
+                version = parsedVersion;
             }
+        }
+
+        /// <summary>
+        /// Parses a Unity version such as "2020.1.0f1" or "6000.0.58f2": three numbers, then a build type letter.
+        /// </summary>
+        public static bool TryParseVersion(string stringVersion, out int[] version, out BuildType buildType)
+        {
+            version = null;
+            buildType = null;
+            if (string.IsNullOrEmpty(stringVersion) || !Regex.IsMatch(stringVersion, @"^\d+\.\d+\.\d+"))
+            {
+                return false;
+            }
+            // Extract build type (e.g., 'f' from "2020.1.0f1" or "6000.0.58f2")
+            var buildSplit = Regex.Replace(stringVersion, @"\d", "").Split(new[] { "." }, StringSplitOptions.RemoveEmptyEntries);
+            if (buildSplit.Length == 0)
+            {
+                return false;
+            }
+            // Parse version components (e.g., [2020, 1, 0, 1] or [6000, 0, 58, 2])
+            // Supports Unity 2.x through Unity 6 (6000.x) and beyond
+            var versionSplit = Regex.Replace(stringVersion, @"\D", ".").Split(new[] { "." }, StringSplitOptions.RemoveEmptyEntries);
+            var parsed = new int[versionSplit.Length];
+            for (int i = 0; i < versionSplit.Length; i++)
+            {
+                if (!int.TryParse(versionSplit[i], out parsed[i]))
+                {
+                    return false;
+                }
+            }
+            version = parsed;
+            buildType = new BuildType(buildSplit[0]);
+            return true;
         }
 
         private SerializedType ReadSerializedType(bool isRefType)
@@ -312,7 +406,27 @@ namespace AssetStudio
                 Logger.Verbose($"File has type tree enabled !!");
                 type.m_Type = new TypeTree();
                 type.m_Type.m_Nodes = new List<TypeTreeNode>();
-                if (header.m_Version >= SerializedFileFormatVersion.Unknown_12 || header.m_Version == SerializedFileFormatVersion.Unknown_10)
+                if (header.m_Version >= SerializedFileFormatVersion.ExtractedTypeTreeSupport)
+                {
+                    // The tree's hash (XXH3) and size, then the tree itself; size 0 when it is stored outside the file
+                    var hash = Convert.ToHexString(reader.ReadBytes(16));
+                    var size = reader.ReadUInt32();
+                    if (size == 0)
+                    {
+                        Logger.Verbose($"Type tree {hash} is stored outside the file");
+                        type.m_Type = null;
+                        if (!externalTypeTrees.TryGetValue(hash, out var waiting))
+                        {
+                            externalTypeTrees[hash] = waiting = new List<SerializedType>();
+                        }
+                        waiting.Add(type);
+                    }
+                    else
+                    {
+                        type.m_SubTreeHashes = ReadTypeTreeInfo(reader, size, type.m_Type);
+                    }
+                }
+                else if (header.m_Version >= SerializedFileFormatVersion.Unknown_12 || header.m_Version == SerializedFileFormatVersion.Unknown_10)
                 {
                     TypeTreeBlobRead(type.m_Type);
                 }
@@ -372,7 +486,244 @@ namespace AssetStudio
             Logger.Verbose($"Type Tree Info: {m_Type}");
         }
 
-        private void TypeTreeBlobRead(TypeTree m_Type)
+        // Format 23 and up: a type tree is "mhtt", the tree's own format version, the node blob, and the hashes of the
+        // shared sub-trees its nodes stand for. Format 26 always has that list (AssetStudioMod, UnityPy). For 23 to 25
+        // the two disagree (UnityPy reads it, AssetStudioMod does not), so it is read only when the size leaves room for
+        // exactly one. The size, when known, is the whole record: a reader that ends anywhere else stops at the size.
+        private List<string> ReadTypeTreeInfo(EndianBinaryReader r, long size, TypeTree tree)
+        {
+            var start = r.Position;
+            var end = start + size;
+            var magic = Encoding.ASCII.GetString(r.ReadBytes(4));
+            if (magic != "mhtt" && magic != "tthm")
+            {
+                Logger.Warning($"{fileName}: a type tree starts with \"{magic}\", not \"mhtt\"");
+            }
+            var treeVersion = r.ReadInt32();
+            if (header.m_Version < SerializedFileFormatVersion.IndependentTypeTreeVersion && treeVersion != (int)header.m_Version)
+            {
+                Logger.Verbose($"{fileName}: type tree version {treeVersion} differs from the file's format {(int)header.m_Version}");
+            }
+            TypeTreeBlobRead(tree, r);
+
+            List<string> subTreeHashes = null;
+            var left = end - r.Position;
+            var readList = header.m_Version >= SerializedFileFormatVersion.SharedSubTreeSupport;
+            if (!readList && left >= 4)
+            {
+                var pos = r.Position;
+                var count = r.ReadUInt32();
+                r.Position = pos;
+                readList = left == 4 + 16L * count;
+            }
+            if (readList)
+            {
+                var count = r.ReadUInt32();
+                subTreeHashes = new List<string>();
+                for (uint i = 0; i < count; i++)
+                {
+                    subTreeHashes.Add(Convert.ToHexString(r.ReadBytes(16)));
+                }
+            }
+            if (r.Position != end)
+            {
+                Logger.Warning($"{fileName}: a type tree took {r.Position - start} bytes but its size is {size}");
+                r.Position = end;
+            }
+            return subTreeHashes;
+        }
+
+        // Splices each shared sub-tree into the trees that use it. With final set, a tree whose sub-tree cannot be
+        // found is dropped (its objects then read as if the file had no type trees); otherwise it waits.
+        // Returns false while a sub-tree is still missing.
+        private bool ResolveSubTrees(bool final = false)
+        {
+            var complete = true;
+            foreach (var type in m_RefTypes == null ? m_Types : m_Types.Concat(m_RefTypes))
+            {
+                if (type.m_Type == null || !type.m_Type.m_Nodes.Any(x => (x.m_TypeFlags & SharedSubTreeFlag) != 0))
+                {
+                    type.m_SubTreeHashes = null;
+                    continue;
+                }
+                string missing = null;
+                try
+                {
+                    var nodes = SpliceSubTrees(type.m_Type.m_Nodes, type.m_SubTreeHashes, 0, ref missing);
+                    if (nodes != null)
+                    {
+                        type.m_Type.m_Nodes = nodes;
+                        type.m_SubTreeHashes = null;
+                        continue;
+                    }
+                    if (!final)
+                    {
+                        complete = false;
+                        continue;
+                    }
+                    Logger.Warning($"{fileName}: shared type tree {missing} for {(ClassIDType)type.classID} was not found");
+                }
+                catch (InvalidDataException e)
+                {
+                    Logger.Warning($"{fileName}: the type tree of {(ClassIDType)type.classID} is broken: {e.Message}");
+                }
+                type.m_Type = null;
+                type.m_SubTreeHashes = null;
+            }
+            return complete;
+        }
+
+        // A copy of the nodes with every shared node's sub-tree in place of the node's own children, or null if a
+        // sub-tree is missing (its hash in missing). Nodes that do not change are shared with the input.
+        private List<TypeTreeNode> SpliceSubTrees(List<TypeTreeNode> nodes, List<string> hashes, int depth, ref string missing)
+        {
+            if (depth > 64)
+            {
+                throw new InvalidDataException("shared sub-trees nest too deep");
+            }
+            var result = new List<TypeTreeNode>(nodes.Count);
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var node = nodes[i];
+                result.Add(node);
+                if ((node.m_TypeFlags & SharedSubTreeFlag) == 0)
+                {
+                    continue;
+                }
+                if (hashes == null || node.m_RefTypeHash >= (ulong)hashes.Count)
+                {
+                    throw new InvalidDataException($"node {node.m_Name} names shared sub-tree {node.m_RefTypeHash}, but the tree lists {hashes?.Count ?? 0}");
+                }
+                var subTree = GetSubTree(hashes[(int)node.m_RefTypeHash], depth, ref missing);
+                if (subTree == null)
+                {
+                    return null;
+                }
+                // The sub-tree's root stands where the node is, under the node's own name
+                var head = node.Clone();
+                head.m_TypeFlags = subTree[0].m_TypeFlags & ~SharedSubTreeFlag;
+                result[result.Count - 1] = head;
+                while (i + 1 < nodes.Count && nodes[i + 1].m_Level > node.m_Level)
+                {
+                    i++;
+                }
+                for (int k = 1; k < subTree.Count; k++)
+                {
+                    var child = subTree[k].Clone();
+                    child.m_Level += node.m_Level;
+                    result.Add(child);
+                }
+            }
+            return result;
+        }
+
+        private List<TypeTreeNode> GetSubTree(string hash, int depth, ref string missing)
+        {
+            if (resolvedSubTrees.TryGetValue(hash, out var resolved))
+            {
+                return resolved;
+            }
+            if (!sharedSubTrees.TryGetValue(hash, out var info) || info == null)
+            {
+                if (assetsManager == null || !assetsManager.sharedSubTrees.TryGetValue(hash, out info))
+                {
+                    missing = hash;
+                    return null;
+                }
+            }
+            if (info.Nodes.Count == 0)
+            {
+                throw new InvalidDataException($"shared sub-tree {hash} has no nodes");
+            }
+            resolved = SpliceSubTrees(info.Nodes, info.SubTreeHashes, depth + 1, ref missing);
+            if (resolved != null)
+            {
+                resolvedSubTrees[hash] = resolved;
+            }
+            return resolved;
+        }
+
+        /// <summary>
+        /// Reads the type trees that are stored outside this file (format 23 and up) and splices in the shared
+        /// sub-trees (format 26 and up) that other files or outside files hold. Call once every file is loaded.
+        /// A tree is looked for among the loaded files by its hash, then as a file named by the hash next to this one.
+        /// A type whose tree is not found reads as if the file had no type trees.
+        /// </summary>
+        public void ResolveTypeTrees()
+        {
+            if (!typeTreesPending)
+            {
+                return;
+            }
+            typeTreesPending = false;
+
+            foreach (var (hash, types) in externalTypeTrees)
+            {
+                var data = ReadExternalTypeTree(hash);
+                if (data == null)
+                {
+                    Logger.Warning($"{fileName}: type tree {hash} for {string.Join(", ", types.Select(x => (ClassIDType)x.classID).Distinct())} is stored outside the file and was not found");
+                    continue;
+                }
+                using var r = new EndianBinaryReader(new MemoryStream(data), reader.Endian);
+                var tree = new TypeTree { m_Nodes = new List<TypeTreeNode>() };
+                var subTreeHashes = ReadTypeTreeInfo(r, data.Length, tree);
+                foreach (var type in types)
+                {
+                    type.m_Type = new TypeTree { m_Nodes = tree.m_Nodes, m_StringBuffer = tree.m_StringBuffer };
+                    type.m_SubTreeHashes = subTreeHashes;
+                }
+            }
+            externalTypeTrees.Clear();
+
+            foreach (var hash in sharedSubTrees.Where(x => x.Value == null).Select(x => x.Key).ToList())
+            {
+                if (assetsManager != null && assetsManager.sharedSubTrees.ContainsKey(hash))
+                {
+                    continue;
+                }
+                var data = ReadExternalTypeTree(hash);
+                if (data == null)
+                {
+                    continue; // named by ResolveSubTrees if a tree uses it
+                }
+                using var r = new EndianBinaryReader(new MemoryStream(data), reader.Endian);
+                var tree = new TypeTree { m_Nodes = new List<TypeTreeNode>() };
+                var info = new TypeTreeInfo { Nodes = tree.m_Nodes, SubTreeHashes = ReadTypeTreeInfo(r, data.Length, tree) };
+                sharedSubTrees[hash] = info;
+                assetsManager?.sharedSubTrees.TryAdd(hash, info);
+            }
+
+            ResolveSubTrees(final: true);
+        }
+
+        private byte[] ReadExternalTypeTree(string hash)
+        {
+            if (assetsManager != null && assetsManager.resourceFileReaders.TryGetValue(hash, out var loaded))
+            {
+                lock (loaded.BaseStream)
+                {
+                    loaded.BaseStream.Position = 0;
+                    using var ms = new MemoryStream();
+                    loaded.BaseStream.CopyTo(ms);
+                    return ms.ToArray();
+                }
+            }
+            var directory = Path.GetDirectoryName(fullName);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                var path = Path.Combine(directory, hash);
+                if (File.Exists(path))
+                {
+                    return File.ReadAllBytes(path);
+                }
+            }
+            return null;
+        }
+
+        private void TypeTreeBlobRead(TypeTree m_Type) => TypeTreeBlobRead(m_Type, reader);
+
+        private void TypeTreeBlobRead(TypeTree m_Type, EndianBinaryReader reader)
         {
             Logger.Verbose($"Attempting to parse blob type tree...");
             int numberOfNodes = reader.ReadInt32();

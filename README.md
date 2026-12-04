@@ -29,6 +29,13 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 - Tight-packed sprites are cut out by their whole mesh at once, so long thin triangles no longer leave holes in them.
 - Sprite exports keep the colour under fully transparent pixels, so `--drop_alpha` shows it for Sprites as it does for Texture2D; those pixels used to come out black.
 - A sprite whose atlas lacks its entry, its texture or its rect is cut from its own render data instead of giving no image.
+- Files from Unity 6000.5 and later load: serialized file formats 23 to 26 (type trees stored outside the file or shared between trees), UnityFS bundle format 9, `cah:/` resource paths, and the new Sprite, SpriteAtlas, Mesh, AnimationClip, AnimatorController and Shader layouts. Ported from [AssetStudioMod](https://github.com/aelurum/AssetStudioMod) and [UnityPy](https://github.com/K0lb3/UnityPy).
+- Fixes from AssetStudioMod for every Unity version:
+  - A bundle whose blocks info is at its end loads when the file is padded or holds more bundles.
+  - Format 6 bundles from 2019.4 with a padded header load.
+  - An LZMA or Zstd block of the wrong size is an error instead of a short block.
+  - A Unity version that does not parse is read as stripped, so `--unity_version` applies.
+  - Sprites' secondary texture names are read correctly.
 
 **2.6.2**
 
@@ -108,9 +115,11 @@ With the default export type (`Convert`):
 
 ### Unity version support
 
-**Supported versions**: Unity 2.x through Unity 6 (6000.0 to 6000.4 and later).
+**Supported versions**: Unity 2.x through Unity 6 (6000.0 to 6000.7).
 
 - Unity 6 bundles, assets, textures, meshes, renderers and shaders all parse. Version strings use the 6000.x.y form.
+- Unity 6000.5 and later write new file formats: a type tree can be kept outside its file (named by its hash) or share parts with other trees, bundles use format 9, and resource paths can start with `cah:/`. These are read. A serialized file format newer than the newest known (26) is read as 26, with a warning. The class layouts up to 6000.7 were checked against Unity's own type trees. The support for these versions follows [AssetStudioMod](https://github.com/aelurum/AssetStudioMod) (aelurum, MIT) and [UnityPy](https://github.com/K0lb3/UnityPy) (MIT).
+- Unity 7000 alphas read as 6000.7, plus the discrete curves of an AnimationClip as AssetStudioMod reads them.
 - Some games strip the Unity version from their files (the header says `0.0.0`). Give the real version with `--unity_version` (CLI) or **Options → Specify Unity version** (GUI). In the GUI, a dialog asks for it when such a file is loaded, and the answer applies to the rest of the batch.
 
 ### Textures

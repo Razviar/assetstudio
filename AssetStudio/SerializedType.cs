@@ -17,6 +17,8 @@ namespace AssetStudio
         public string m_KlassName;
         public string m_NameSpace;
         public string m_AsmName;
+        // Format 26 and up: the shared sub-trees this type's tree uses, until they are spliced in
+        internal List<string> m_SubTreeHashes;
 
         public bool Match(params string[] hashes) => hashes.Any(x => x == Convert.ToHexString(m_OldTypeHash));
         public override string ToString()

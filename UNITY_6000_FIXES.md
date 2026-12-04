@@ -1,7 +1,7 @@
-# Unity 2023.2 - 6000.3 parsing and Nintendo Switch texture fixes
+# Unity 2023.2 - 7000 parsing and Nintendo Switch texture fixes
 
-This file describes the Unity 6 parsing and Switch texture work (#17, in 2.4.2), then the shader export (#22, 2.4.2) and
-the shader parameter listing (#23, 2.5.0). An earlier version of it described a
+This file describes the Unity 6 parsing and Switch texture work (#17, in 2.4.2), then the shader export (#22, 2.4.2),
+the shader parameter listing (#23, 2.5.0) and the file formats and layouts of Unity 6000.5 to 7000 (#29). An earlier version of it described a
 `version[0] < 6000` gate in `SerializedPass` that was never in the code and blamed Unity 6 for removing fields
 that were already gone in 2023.1; the type-tree dumps do not support either claim.
 
@@ -239,6 +239,62 @@ Checked on the 408 `top` bundles of the 6000.0.58f2 sample, CLI `--types Shader`
   and one with an unknown binding kind, parameters after the code in a 2019.4 entry (GL uniforms outside any buffer)
   and bytes there that are not parameters, and the 2017.1 and 2017.3 layouts.
 
+## Unity 6000.5 to 7000 (#29: file formats 23 to 26, bundle format 9, `cah:/`)
+
+Ported from AssetStudioMod v0.20 (aelurum, MIT) and UnityPy (MIT), whose code was read, not run. Every class layout was
+compared with Unity's own type trees in UnityPy's TPK database, which goes up to 6000.7.0a3. 7000's AnimationClip discrete
+curves are not in it and follow AssetStudioMod. No game file from 6000.5 or later was at hand: all of this is tested on
+synthetic bytes (`NewerFormatsTests.cs`, `NewerClassLayoutTests.cs`, built by `UnityBytes.cs`).
+
+Serialized files (`SerializedFile.cs`):
+
+| Format (first Unity) | What changed | How it is read |
+| --- | --- | --- |
+| 23 (6000.5.0a5) | A type's tree is its hash (16 bytes, XXH3), a size and an `mhtt` record: the tree's own format, the blob, then maybe the hashes of shared sub-trees. Size 0: the tree is stored outside the file. | Read the record. A tree stored outside is looked for once every file is loaded (`AssetsManager.LoadFiles` calls `ResolveTypeTrees`): among the loaded files, then as a file named by the hash (upper-case hex) next to this one. A type whose tree is not found reads as if the file had no type trees. |
+| 23 to 25 | UnityPy reads the hash list after the blob from 23, AssetStudioMod only from 26. | Read when the record's size leaves room for exactly one list. |
+| 24, 25 (6000.7.0a6) | The tree's format no longer follows the file's; the SerializeReference registry comes first. | Nothing to read differently: neither reference does anything for them, and the type-tree reader reads the registry wherever its tree puts it. |
+| 26 (6000.7.0b2) | A table of shared sub-trees after the reference types: hash, size, record (size 0: stored outside). A node with type flag `0x20` stands for the sub-tree whose index in its tree's hash list is the node's `m_RefTypeHash`. | The node keeps its name, and the sub-tree's children take the place of its own. Sub-trees nest (at most 64 deep) and can come from another loaded file. Splicing copies the nodes, so files loading in parallel change nothing they share. A tree whose sub-tree is missing or out of range is dropped with a warning. |
+| above 26 | | A warning, then read as 26. |
+
+Bundles (`BundleFile.cs`): from format 9 (6000.7) each block's info ends with a 64-bit offset from the start of the
+data, and blocks are padded to 16 bytes. Each block is read from its offset, as UnityPy does (AssetStudioMod aligns LZ4
+blocks instead).
+
+Resource paths (`ResourceReader.cs`): from 6000.6 a path can be `cah:/` and a name without an extension. Audio and video
+data are in `<name>.resource` and the rest in `<name>.resS`; the other extension and the bare name are tried next.
+`ResourceReader` takes the reading class for that.
+
+Classes:
+
+| Class | Unity | Change |
+| --- | --- | --- |
+| Sprite | 6000.5 | `m_IsPolygon` gone (6000.5.0a3); `m_BlendShapes` in the render data before `textureRect` (6000.5.0a7). |
+| SpriteAtlas | 6000.5, 6000.6 | `m_Guid` after `m_IsVariant` (6000.5.0a4). From 6000.6.0a3 no `m_PackedSprites` or `m_PackedSpriteNamesToIndex`; each render data entry ends with the sprite's `spriteInstanceData` (mesh, bones, physics shape). A bone's colour is a ColorRGBA32 (4 bytes), where AssetStudioMod reads 16. |
+| AnimatorController | 6000.2, 6000.4 | The default values end with `m_EntityIdValues`, 4 bytes each, 8 from 6000.5.0b1. `m_EvaluateTransitionsOnStart` (bool) on the controller, before `m_ControllerSize`, and at the end of each state machine (6000.4). |
+| AnimationClip | 2022.2, 2022.3.19, 2023.2.8, 6000.5, 7000 | The streamed clip's curve count is two 16-bit counts (curves, discrete curves) from 2022.3.19 and 2023.2.8. A binding has `isSerializeReferenceCurve` from 2022.2 and `metaData` (UInt16) from 6000.5.0a7. 7000 has `m_DiscreteCurves` after the PPtr curves. |
+| Mesh | 6000.6 | `m_CookingOptions` and two bools (`m_PreBakeConvexCollisionMesh`, `m_PreBakeTriangleCollisionMesh`) where `m_MeshUsageFlags` and `m_CookingOptions` were (the same 8 bytes). |
+| Shader | 6000.6, 6000.7 | Textures, buffers, UAVs and samplers are bound by a Binding (`m_EncodedData`, `m_Slot`) where there was an index (6000.6.0a2); buffers gain `m_ResourceType` (6000.6.0a7). Each slot is kept in the old index field too, so the shader converter reads both. A program's own vector and matrix parameters became `m_SpecializationConstantParams` (6000.7.0a2). Each pass ends with `m_SerializedDynamicBranchKeywordMask` (6000.7.0a3). |
+
+The 2022.2 and 2022.3.19 changes reach 6000.0 too. The new binding byte takes the place of alignment, so bindings read
+the same. A clip without discrete curves has the same curve count either way; in a clip with them, the old 32-bit
+reading added the discrete count times 65,536.
+
+As with the Renderer above, the gates compare major and minor only, so alpha builds before a change in its minor read
+the newer layout.
+
+## Bundle, version and sprite fixes from AssetStudioMod (#29, all Unity versions)
+
+| Where | Before | Now | AssetStudioMod |
+| --- | --- | --- | --- |
+| Blocks info at the end of a bundle (`BundleFile.cs`) | Read from the end of the stream: wrong for a padded bundle, and for every bundle but the last in a block file. | Read from the end of the bundle: where it starts plus the header's size. A size that does not fit the stream falls back to the stream's end, with a warning. | 585b69f |
+| Format 6 bundles from 2019.4 (`BundleFile.cs`) | The blocks info was read right after the header. | Some 2019.4 builds pad the header to 16 bytes and still write format 6. The bytes up to 16 are skipped when all of them are zero. Not when the blocks info is uncompressed and right after the header (flags exactly `0x40`), since its hash can be zeros. Not for ENCR or Star Rail bundles either. | 90ec395, 4e991d8 |
+| LZMA and Zstd blocks (`BundleFile.cs`) | A Zstd error was printed to the console and the block left short. LZMA output was never measured. | A block or a blocks info that decompresses to another size than the header gives throws, as LZ4 already did. | c20c07b |
+| A serialized file's Unity version (`SerializedFile.cs`) | A version that does not parse (no build letter, no three numbers, a number too large) threw while the file was read. | Read as stripped, with a warning: the version is then found near the files, taken from `--unity_version` or the GUI option, or asked for. | efca2a7 |
+| Secondary textures of Sprite and SpriteAtlas (`Sprite.cs`) | The name was read as a null-terminated string, which misread every field after it. | Read as an aligned string, as Unity's type tree has it. | 75ebe67 |
+
+Tests: `NewerFormatsTests.cs` (bundles, decompressed sizes, versions) and `NewerClassLayoutTests.cs` (secondary
+textures), on synthetic bytes.
+
 ## Not done, known limits
 
 * The 8 Shader errors and the missing `Program` sections described here before are fixed by #22 (2.4.2), see
@@ -247,3 +303,12 @@ Checked on the 408 `top` bundles of the 6000.0.58f2 sample, CLI `--types Shader`
 * `Hidden/Universal/HDRDebugView` writes to a UAV (`u1`) that neither its parameter entry nor its common parameters
   name, so it has no `SetUAV` line.
 * UnityPy only deswizzles with more than one GOB per block; this port, like AssetStudioMod, also accepts 1.
+* Unity 6000.5 and later are tested on synthetic bytes only: no game file of those versions has been loaded yet.
+* The shader converter reads Unity 6 player programs' parameter entries (`m_ParameterBlobIndices`) as 6000.0 writes
+  them. Whether 6000.6 changed them, as it changed the serialized bindings, is not known.
+* From 6000.6 a SpriteAtlas keeps each sprite's mesh in `spriteInstanceData`. It is read, but sprites are still cut
+  from their own render data.
+* AssetStudioMod reads AnimationClip, Material, the renderers and Texture2D through the type tree when a file has one,
+  and falls back to its own readers. That is not ported.
+* The 2019.4 padding check can misread a format 6 bundle from 2019.4 or later whose blocks info is at the end and whose
+  first block starts with zeros up to the next 16 bytes. AssetStudioMod reads such a bundle the same way.

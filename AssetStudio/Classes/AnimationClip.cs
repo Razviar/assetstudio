@@ -557,6 +557,44 @@ namespace AssetStudio
         }
     }
 
+    public class DiscreteKeyframe
+    {
+        public float time;
+        public int value;
+
+        public DiscreteKeyframe(ObjectReader reader)
+        {
+            time = reader.ReadSingle();
+            value = reader.ReadInt32();
+        }
+    }
+
+    // Unity 7000 (7000.0.0a10, as AssetStudioMod reads it): curves of whole numbers
+    public class DiscreteCurve
+    {
+        public List<DiscreteKeyframe> curve;
+        public string attribute;
+        public string path;
+        public int classID;
+        public PPtr<MonoScript> script;
+        public int flags;
+
+        public DiscreteCurve(ObjectReader reader)
+        {
+            int numKeys = reader.ReadInt32();
+            curve = new List<DiscreteKeyframe>();
+            for (int i = 0; i < numKeys; i++)
+            {
+                curve.Add(new DiscreteKeyframe(reader));
+            }
+            attribute = reader.ReadAlignedString();
+            path = reader.ReadAlignedString();
+            classID = reader.ReadInt32();
+            script = new PPtr<MonoScript>(reader);
+            flags = reader.ReadInt32();
+        }
+    }
+
     public class PPtrCurve : IYAMLExportable
     {
         public List<PPtrKeyframe> curve;
@@ -957,12 +995,24 @@ namespace AssetStudio
     {
         public uint[] data;
         public uint curveCount;
+        public uint discreteCurveCount;
         public StreamedClip() { }
 
         public StreamedClip(ObjectReader reader)
         {
+            var version = reader.version;
             data = reader.ReadUInt32Array();
-            curveCount = reader.ReadUInt32();
+            if ((version[0] == 2022 && (version[1] > 3 || (version[1] == 3 && version[2] >= 19))) //2022.3.19 and up
+                || (version[0] == 2023 && (version[1] > 2 || (version[1] == 2 && version[2] >= 8))) //2023.2.8 and up
+                || version[0] > 2023) //Unity 6
+            {
+                curveCount = reader.ReadUInt16();
+                discreteCurveCount = reader.ReadUInt16();
+            }
+            else
+            {
+                curveCount = reader.ReadUInt32();
+            }
         }
         public static StreamedClip ParseGI(ObjectReader reader)
         {
@@ -1656,6 +1706,8 @@ namespace AssetStudio
         public byte customType;
         public byte isPPtrCurve;
         public byte isIntCurve;
+        public byte isSerializeReferenceCurve;
+        public ushort metaData;
 
         public GenericBinding() { }
 
@@ -1678,6 +1730,14 @@ namespace AssetStudio
             if (version[0] > 2022 || (version[0] == 2022 && version[1] >= 1)) //2022.1 and up
             {
                 isIntCurve = reader.ReadByte();
+            }
+            if (version[0] > 2022 || (version[0] == 2022 && version[1] >= 2)) //2022.2 and up
+            {
+                isSerializeReferenceCurve = reader.ReadByte();
+            }
+            if (version[0] > 6000 || (version[0] == 6000 && version[1] >= 5)) //6000.5 and up (6000.5.0a7)
+            {
+                metaData = reader.ReadUInt16();
             }
             reader.AlignStream();
         }
@@ -1823,6 +1883,7 @@ namespace AssetStudio
         public List<Vector3Curve> m_ScaleCurves;
         public List<FloatCurve> m_FloatCurves;
         public List<PPtrCurve> m_PPtrCurves;
+        public List<DiscreteCurve> m_DiscreteCurves;
         public float m_SampleRate;
         public int m_WrapMode;
         public AABB m_Bounds;
@@ -1929,6 +1990,16 @@ namespace AssetStudio
                 }
             }
 
+            if (version[0] >= 7000) //7000 and up
+            {
+                int numDiscreteCurves = reader.ReadInt32();
+                m_DiscreteCurves = new List<DiscreteCurve>();
+                for (int i = 0; i < numDiscreteCurves; i++)
+                {
+                    m_DiscreteCurves.Add(new DiscreteCurve(reader));
+                }
+            }
+
             m_SampleRate = reader.ReadSingle();
             m_WrapMode = reader.ReadInt32();
             if (reader.Game.Type.IsArknightsEndfield())
@@ -2002,7 +2073,7 @@ namespace AssetStudio
                 {
                     var aclClip = m_MuscleClip.m_Clip.m_ACLClip as GIACLClip;
 
-                    var resourceReader = new ResourceReader(m_StreamData.path, assetsFile, m_StreamData.offset, m_StreamData.size);
+                    var resourceReader = new ResourceReader(m_StreamData.path, assetsFile, m_StreamData.offset, m_StreamData.size, ClassIDType.AnimationClip);
                     using var ms = new MemoryStream();
                     ms.Write(aclClip.m_DatabaseData);
 
