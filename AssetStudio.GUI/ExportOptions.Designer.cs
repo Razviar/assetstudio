@@ -767,7 +767,7 @@ namespace AssetStudio.GUI
             // rawResourceData
             //
             rawResourceData.AutoSize = true;
-            rawResourceData.Location = new System.Drawing.Point(8, 105);
+            rawResourceData.Location = new System.Drawing.Point(204, 78);
             rawResourceData.Margin = new Padding(4);
             rawResourceData.Name = "rawResourceData";
             rawResourceData.Size = new System.Drawing.Size(153, 19);
@@ -797,7 +797,7 @@ namespace AssetStudio.GUI
             spriteAlphaMask.Margin = new Padding(4);
             spriteAlphaMask.Name = "spriteAlphaMask";
             spriteAlphaMask.Size = new System.Drawing.Size(165, 19);
-            spriteAlphaMask.TabIndex = 7;
+            spriteAlphaMask.TabIndex = 9;
             spriteAlphaMask.Text = "Apply sprite alpha masks";
             toolTip.SetToolTip(spriteAlphaMask, "A sprite whose alpha Unity keeps in a second texture (ETC1 split alpha)\r\ntakes its alpha from it. Other sprites are the same either way.");
             spriteAlphaMask.UseVisualStyleBackColor = true;
@@ -809,7 +809,7 @@ namespace AssetStudio.GUI
             keepSpriteSize.Margin = new Padding(4);
             keepSpriteSize.Name = "keepSpriteSize";
             keepSpriteSize.Size = new System.Drawing.Size(165, 19);
-            keepSpriteSize.TabIndex = 8;
+            keepSpriteSize.TabIndex = 10;
             keepSpriteSize.Text = "Keep original sprite sizes";
             toolTip.SetToolTip(keepSpriteSize, "Exports each sprite at the size of its own rect, with the transparent border\r\nUnity trimmed off when it packed the sprite put back.");
             keepSpriteSize.UseVisualStyleBackColor = true;
@@ -821,7 +821,7 @@ namespace AssetStudio.GUI
             unpackNormalMaps.Margin = new Padding(4);
             unpackNormalMaps.Name = "unpackNormalMaps";
             unpackNormalMaps.Size = new System.Drawing.Size(135, 19);
-            unpackNormalMaps.TabIndex = 9;
+            unpackNormalMaps.TabIndex = 11;
             unpackNormalMaps.Text = "Unpack normal maps";
             toolTip.SetToolTip(unpackNormalMaps, "Texture2D normal maps Unity stores packed (DXT5nm or BC5: x and y only)\r\ncome out as ordinary normal maps, blue rebuilt and alpha opaque.");
             unpackNormalMaps.UseVisualStyleBackColor = true;
