@@ -116,14 +116,16 @@ namespace AssetStudio.Tests
             public byte[] ToArray() => stream.ToArray();
         }
 
-        private static byte[] CodeEntry(ShaderGpuProgramType type, string code, params string[] keywords)
+        private static byte[] CodeEntry(ShaderGpuProgramType type, string code, params string[] keywords) => CodeEntry(type, Encoding.UTF8.GetBytes(code), keywords);
+
+        private static byte[] CodeEntry(ShaderGpuProgramType type, byte[] code, params string[] keywords)
         {
             return new BlobWriter()
                 .Int(Unity2021_2Version)
                 .Int((int)type)
                 .Int(10).Int(2).Int(0).Int(3) // ALU, TEX, flow, temp registers
                 .Strings(keywords)
-                .Bytes(Encoding.UTF8.GetBytes(code))
+                .Bytes(code)
                 .Int(0).Int(0) // source map, bind channel count
                 .ToArray();
         }
@@ -808,6 +810,152 @@ namespace AssetStudio.Tests
             Assert.Contains("SubProgram \"gles3 \" {\nKeywords { \"FOG\" }\nLocal Keywords { \"_LOCAL2\" }\n", text);
             Assert.Equal(2, text.Split("shared code\"").Length - 1);
             Assert.Contains("own code\"", text);
+        }
+
+        // --- DX programs: the DXBC container is checked before any native call reads it ------------------------
+        // Nothing here reaches the native decompiler or disassembler: the well-formed containers are only given to
+        // DxbcContainer, and the converter stops the bad ones before its native calls.
+
+        // A DXBC container: "DXBC", a checksum (zeros here), version 1, the total size, the chunk count and the
+        // chunk offsets (32 bytes plus 4 per chunk), then the chunks (fourcc, size, data).
+        private static byte[] Dxbc(params (string fourCC, int size)[] chunks)
+        {
+            var bytes = new List<byte>(Encoding.ASCII.GetBytes("DXBC"));
+            bytes.AddRange(new byte[16]);
+            var offset = 32 + 4 * chunks.Length;
+            bytes.AddRange(BitConverter.GetBytes(1));
+            bytes.AddRange(BitConverter.GetBytes(offset + chunks.Sum(x => 8 + x.size)));
+            bytes.AddRange(BitConverter.GetBytes(chunks.Length));
+            foreach (var (_, size) in chunks)
+            {
+                bytes.AddRange(BitConverter.GetBytes(offset));
+                offset += 8 + size;
+            }
+            foreach (var (fourCC, size) in chunks)
+            {
+                bytes.AddRange(Encoding.ASCII.GetBytes(fourCC));
+                bytes.AddRange(BitConverter.GetBytes(size));
+                bytes.AddRange(Enumerable.Repeat((byte)0xab, size));
+            }
+            return bytes.ToArray();
+        }
+
+        // 132 bytes: chunk 0 at 44, chunk 1 at 64, chunk 2 (the code) at 84.
+        private static byte[] GoodDxbc() => Dxbc(("ISGN", 12), ("OSGN", 12), ("SHEX", 40));
+
+        // A program's code as a player keeps it: Unity's header, whose first byte gives its kind (2: 38 bytes, as
+        // Unity 6 writes it), then the container.
+        private static byte[] WithUnityHeader(byte[] container, int headerLength = 38)
+        {
+            var header = new byte[headerLength];
+            header[0] = 2;
+            return header.Concat(container).ToArray();
+        }
+
+        private static void SetUInt32(byte[] bytes, int position, uint value) => BitConverter.GetBytes(value).CopyTo(bytes, position);
+
+        [Fact]
+        public void AWellFormedContainerIsFoundAfterUnitysHeaderAndEndsWhereItsSizeSays()
+        {
+            var container = GoodDxbc();
+            var code = WithUnityHeader(container).Concat(new byte[] { 1, 2, 3, 4 }).ToArray();
+
+            Assert.Null(DxbcContainer.Find(code, 38, out var offset, out var length));
+            Assert.Equal(38, offset);
+            Assert.Equal(container.Length, length); // the 4 bytes after it are not passed on
+            Assert.Null(DxbcContainer.Check(container, out length));
+            Assert.Equal(132, length);
+        }
+
+        [Fact]
+        public void AContainerAfterAHeaderOfAnotherLengthIsFoundByItsMagic()
+        {
+            // The first byte says a 38-byte header, but the container starts after 6 bytes. Stripping 38 bytes
+            // handed the native code a buffer that started 32 bytes into the container.
+            var container = GoodDxbc();
+            var code = WithUnityHeader(container, 6);
+
+            Assert.Null(DxbcContainer.Find(code, 38, out var offset, out var length));
+            Assert.Equal(6, offset);
+            Assert.Equal(container.Length, length);
+        }
+
+        [Fact]
+        public void AContainerWithoutTheMagicIsNotDecoded()
+        {
+            var container = GoodDxbc();
+            container[3] = (byte)'D';
+
+            Assert.Equal("no DXBC magic", DxbcContainer.Check(container, out var length));
+            Assert.Equal(0, length);
+            Assert.Equal("no DXBC container in the 170 bytes of code", DxbcContainer.Find(WithUnityHeader(container), 38, out _, out _));
+        }
+
+        [Fact]
+        public void AContainerWhoseSizeRunsPastTheCodeIsNotDecoded()
+        {
+            var cut = GoodDxbc().Take(100).ToArray(); // the size field still says 132
+
+            Assert.Equal("the container's size 132 does not fit the 100 bytes there are", DxbcContainer.Find(WithUnityHeader(cut), 38, out _, out _));
+            Assert.Equal("the container header is cut short (20 of 32 bytes)", DxbcContainer.Check(GoodDxbc().Take(20).ToArray(), out _));
+            var tooSmall = GoodDxbc();
+            SetUInt32(tooSmall, 24, 16);
+            Assert.Equal("the container's size 16 does not fit the 132 bytes there are", DxbcContainer.Check(tooSmall, out _));
+        }
+
+        [Fact]
+        public void AChunkOutsideTheContainerIsNotDecoded()
+        {
+            var past = GoodDxbc();
+            SetUInt32(past, 36, 128); // chunk 1's header would end 4 bytes past the end
+            Assert.Equal("chunk 1 at 128 is outside the 132-byte container", DxbcContainer.Check(past, out _));
+
+            var far = GoodDxbc();
+            SetUInt32(far, 40, 0xfffffff0);
+            Assert.Equal("chunk 2 at 4294967280 is outside the 132-byte container", DxbcContainer.Check(far, out _));
+
+            var table = GoodDxbc();
+            SetUInt32(table, 28, 26); // 26 offsets need 104 bytes after the header, the container has 100
+            Assert.Equal("26 chunk offsets do not fit in the 132-byte container", DxbcContainer.Check(table, out _));
+
+            var longChunk = GoodDxbc();
+            SetUInt32(longChunk, 84 + 4, 41); // the code chunk says one byte more than there is
+            Assert.Equal("chunk 2 (SHEX, 41 bytes at 84) runs past the end of the 132-byte container", DxbcContainer.Check(longChunk, out _));
+        }
+
+        [Fact]
+        public void AContainerWithoutShaderCodeIsNotDecoded()
+        {
+            Assert.Equal("the container has no shader code (no SHDR or SHEX chunk)", DxbcContainer.Check(Dxbc(("ISGN", 12), ("RDEF", 20)), out _));
+            Assert.Null(DxbcContainer.Check(Dxbc(("SHDR", 4)), out _));
+        }
+
+        [Fact]
+        public void ADxProgramThatFailsTheCheckIsWrittenAsItsHashAndAComment()
+        {
+            var badMagic = GoodDxbc();
+            badMagic[0] = (byte)'X';
+            var d3d11 = Segments(
+                (CodeEntry(ShaderGpuProgramType.DX11VertexSM50, WithUnityHeader(badMagic)), 0),
+                (CodeEntry(ShaderGpuProgramType.DX11PixelSM50, WithUnityHeader(GoodDxbc().Take(100).ToArray())), 0));
+            // A DX9 program is a bare token stream (here the ps_3_0 version token and the end token), not a container.
+            var d3d9 = Segments((CodeEntry(ShaderGpuProgramType.DX9PixelSM30, new byte[] { 0x00, 0x03, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00 }), 0));
+            var vertex = PlayerProgram(1, (0, 0, 0, ShaderGpuProgramType.DX11VertexSM50));
+            var fragment = PlayerProgram(1, (0, 1, 0, ShaderGpuProgramType.DX11PixelSM50), (0, 0, 0, ShaderGpuProgramType.DX9PixelSM30));
+            vertex.m_ParameterBlobIndices = null;
+            fragment.m_ParameterBlobIndices = null;
+            var shader = MakeShader(Unity6, new[] { ShaderCompilerPlatform.D3D11, ShaderCompilerPlatform.D3D9 }, new[] { d3d11, d3d9 }, ParsedForm("Test/Dxbc", Pass(vertex, fragment)));
+
+            var text = shader.Convert();
+
+            Assert.Matches(
+                "Program \"vp\" \\{\nSubProgram \"d3d11 \" \\{\n" +
+                "\"// hash: [0-9a-f]+\n// DXBC program not decoded: no DXBC container in the 170 bytes of code\n\"\n\\}\n\\}\n", text);
+            Assert.Matches(
+                "Program \"fp\" \\{\nSubProgram \"d3d11 \" \\{\n" +
+                "\"// hash: [0-9a-f]+\n// DXBC program not decoded: the container's size 132 does not fit the 100 bytes there are\n\"\n\\}\n" +
+                "SubProgram \"d3d9 \" \\{\n" +
+                "\"// hash: [0-9a-f]+\n// DXBC program not decoded: no DXBC container in the 8 bytes of code\n\"\n\\}\n\\}\n", text);
         }
 
         // --- properties and state -----------------------------------------------------------------------------
