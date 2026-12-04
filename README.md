@@ -6,10 +6,10 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 
 ## What's new
 
-**Next release** (on `main`)
+**2.6.0**
 
 - `--overwrite` (CLI) and **Overwrite existing files** (GUI) replace the files of an earlier export ([#3](https://github.com/Razviar/assetstudio/issues/3)). `--allow_duplicates` brings the Allow duplicates setting to the command line.
-- The line after an export says why assets were skipped: a shared name, a file already there, or nothing to export ([#8](https://github.com/Razviar/assetstudio/issues/8)).
+- The line after an export says why assets were skipped: a shared name, a file already there, or nothing to export ([#8](https://github.com/Razviar/assetstudio/issues/8), [#25](https://github.com/Razviar/assetstudio/pull/25)).
 
 **2.5.0**
 
