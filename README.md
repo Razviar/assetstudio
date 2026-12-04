@@ -116,8 +116,6 @@ With the default export type (`Convert`):
 |---|---|
 | Texture2D, Sprite | PNG (default), JPEG, BMP, TGA or lossless WebP |
 | Texture2DArray | one image per slice, `<name>_0`, `<name>_1`..., in the Texture2D format |
-| AudioClip | WAV (through FMOD) |
-| Texture2D, Sprite | PNG (default), JPEG, BMP or TGA |
 | AudioClip | WAV (through FMOD); a clip FMOD cannot convert, as its own data (such as `.fsb`) |
 | Mesh | OBJ |
 | GameObject, Animator | FBX, with its meshes, materials, textures and (optionally) animations |
