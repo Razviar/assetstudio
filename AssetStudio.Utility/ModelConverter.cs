@@ -736,7 +736,7 @@ namespace AssetStudio
 
                     texture.Dest = dest;
 
-                    var ext = $".{options.imageFormat.ToString().ToLower()}";
+                    var ext = $".{options.TextureFormat.ToString().ToLower()}";
                     if (textureNameDictionary.TryGetValue(m_Texture2D, out var textureName))
                     {
                         texture.Name = textureName;
@@ -782,7 +782,7 @@ namespace AssetStudio
                 return;
             }
 
-            var stream = m_Texture2D.ConvertToStream(options.imageFormat, true);
+            var stream = m_Texture2D.ConvertToStream(options.TextureFormat, true);
             if (stream != null)
             {
                 using (stream)
@@ -1201,6 +1201,9 @@ namespace AssetStudio
         public record Options
         {
             public ImageFormat imageFormat;
+            /// <summary>The format a model's textures are written in: <see cref="imageFormat"/>, but PNG for WebP,
+            /// which FBX readers rarely load.</summary>
+            public ImageFormat TextureFormat => imageFormat == ImageFormat.Webp ? ImageFormat.Png : imageFormat;
             public Game game;
             public bool collectAnimations;
             /// <summary>

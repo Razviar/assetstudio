@@ -433,5 +433,166 @@ namespace AssetStudio.Tests
             }
             AssertImage(expected, 8, 4, image);
         }
+
+        // ---- sprites with an alpha texture (ETC1 split alpha, AssetStudioMod ea09a8d) ----
+
+        // Expected(), with each pixel's alpha taken from the red channel of the alpha texture's texel under it
+        private static Bgra32[] ExpectedMasked(Texture2D texture, Texture2D alphaTexture, int x, int y, int width, int height)
+        {
+            var pixels = Expected(texture, x, y, width, height);
+            for (var row = 0; row < height; row++)
+            {
+                for (var column = 0; column < width; column++)
+                {
+                    pixels[row * width + column].A = Texel(alphaTexture, x + column, y + height - 1 - row).R;
+                }
+            }
+            return pixels;
+        }
+
+        private static byte[] Png(Image<Bgra32> image)
+        {
+            using var stream = new MemoryStream();
+            image.WriteToStream(stream, ImageFormat.Png);
+            return stream.ToArray();
+        }
+
+        [Fact]
+        public void SpriteWithAnAlphaTextureTakesItsAlphaFromItsRedChannel()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            var alphaTexture = AddTexture(file, 2, 32, 32, seed: 7);
+            var sprite = MakeSprite(file, texture, 4, 6, 16, 12);
+            sprite.m_RD.alphaTexture = Pointer<Texture2D>(file, 2);
+
+            using var image = sprite.GetImage();
+            AssertImage(ExpectedMasked(texture, alphaTexture, 4, 6, 16, 12), 16, 12, image);
+
+            // --no_alpha_mask / the setting off: the alpha texture is left alone
+            using var unmasked = sprite.GetImage(alphaMask: false);
+            AssertImage(Expected(texture, 4, 6, 16, 12), 16, 12, unmasked);
+        }
+
+        [Fact]
+        public void SpriteInAnAtlasTakesTheAtlasEntrysAlphaTexture()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            var atlasTexture = AddTexture(file, 2, 64, 64, seed: 2);
+            var atlasAlpha = AddTexture(file, 3, 64, 64, seed: 3);
+            AddTexture(file, 4, 32, 32, seed: 4);
+            var sprite = MakeSprite(file, texture, 4, 6, 16, 12);
+            sprite.m_RD.alphaTexture = Pointer<Texture2D>(file, 4);
+            var entry = AtlasData(file, 2, Rect(40, 20, 16, 12));
+            entry.alphaTexture = Pointer<Texture2D>(file, 3);
+            PackInAtlas(file, sprite, new Dictionary<KeyValuePair<Guid, long>, SpriteAtlasData> { [sprite.m_RenderDataKey] = entry });
+
+            using var image = sprite.GetImage();
+            AssertImage(ExpectedMasked(atlasTexture, atlasAlpha, 40, 20, 16, 12), 16, 12, image);
+        }
+
+        [Fact]
+        public void AlphaTextureOfAnotherSizeIsScaledToTheTexture()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            var alphaData = new byte[16 * 16 * 4];
+            for (var i = 0; i < 16 * 16; i++)
+            {
+                alphaData[i * 4] = 77;
+                alphaData[i * 4 + 1] = 77;
+                alphaData[i * 4 + 2] = 77;
+                alphaData[i * 4 + 3] = 255;
+            }
+            var alphaTexture = AddTexture(file, 2, 16, 16);
+            alphaTexture.image_data = new ResourceReader(new BinaryReader(new MemoryStream(alphaData)), 0, alphaData.Length);
+            var sprite = MakeSprite(file, texture, 4, 6, 16, 12);
+            sprite.m_RD.alphaTexture = Pointer<Texture2D>(file, 2);
+
+            using var image = sprite.GetImage();
+            var expected = Expected(texture, 4, 6, 16, 12);
+            for (var i = 0; i < expected.Length; i++)
+            {
+                expected[i].A = 77;
+            }
+            AssertImage(expected, 16, 12, image);
+        }
+
+        [Fact]
+        public void SpriteWithoutAnAlphaTextureIsTheSameByteForByteWithTheMaskOnOrOff()
+        {
+            // Sprites with no alpha texture (PathID 0), or one that is not loaded, export as they did before the option
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 64, 64);
+            var sprite = MakeSprite(file, texture, 7, 9, 32, 32, SpriteMeshType.Tight);
+            SetMesh(sprite, new[] { new Vector2(0, 0), new Vector2(32, 0), new Vector2(32, 10), new Vector2(10, 10), new Vector2(10, 24), new Vector2(0, 24) },
+                null, new[] { 0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5 });
+
+            using var off = sprite.GetImage(alphaMask: false);
+            using var on = sprite.GetImage(alphaMask: true);
+            Assert.Equal(Png(off), Png(on));
+
+            sprite.m_RD.alphaTexture = Pointer<Texture2D>(file, 99);
+            using var missing = sprite.GetImage(alphaMask: true);
+            Assert.Equal(Png(off), Png(missing));
+        }
+
+        // ---- keeping the sprite's own size (AssetStudioMod 79d192a) ----
+
+        // A 24x20 sprite whose 16x12 texture rect starts 3 px from its left and 5 px from its bottom: Unity trimmed
+        // the transparent border around it when it packed it
+        private static Sprite TrimmedSprite(SerializedFile file, Texture2D texture)
+        {
+            var sprite = MakeSprite(file, texture, 4, 6, 16, 12);
+            sprite.m_Rect = Rect(0, 0, 24, 20);
+            sprite.m_RD.textureRectOffset = new Vector2(3, 5);
+            SetQuad(sprite);
+            return sprite;
+        }
+
+        [Fact]
+        public void TrimmedSpriteIsItsTextureRectByDefault()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            var sprite = TrimmedSprite(file, texture);
+
+            using var image = sprite.GetImage();
+            AssertImage(Expected(texture, 4, 6, 16, 12), 16, 12, image);
+        }
+
+        [Fact]
+        public void KeepSizePutsTheTrimmedSpriteWhereItSitsInItsRect()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            var sprite = TrimmedSprite(file, texture);
+
+            using var image = sprite.GetImage(keepSize: true);
+            // Rows top-down: the trimmed rect's top is 20 - 5 - 12 = 3 rows down; everything around it is transparent
+            var trimmed = Expected(texture, 4, 6, 16, 12);
+            var expected = new Bgra32[24 * 20];
+            for (var row = 0; row < 12; row++)
+            {
+                for (var x = 0; x < 16; x++)
+                {
+                    expected[(3 + row) * 24 + 3 + x] = trimmed[row * 16 + x];
+                }
+            }
+            AssertImage(expected, 24, 20, image);
+        }
+
+        [Fact]
+        public void KeepSizeChangesNothingForASpriteThatWasNotTrimmed()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            var sprite = MakeSprite(file, texture, 4, 6, 16, 12);
+
+            using var plain = sprite.GetImage();
+            using var kept = sprite.GetImage(keepSize: true);
+            Assert.Equal(Png(plain), Png(kept));
+        }
     }
 }

@@ -13,7 +13,14 @@ namespace AssetStudio
 {
     public static class SpriteHelper
     {
-        public static Image<Bgra32> GetImage(this Sprite m_Sprite)
+        /// <summary>
+        /// The sprite's image, or null. With alphaMask, a sprite whose render data names an alpha texture (Unity's
+        /// ETC1 split alpha: the alpha kept in a second texture) takes its alpha from that texture's red channel, as
+        /// Unity's sprite shader does. A sprite without an alpha texture comes out the same either way.
+        /// With keepSize, a sprite whose transparent border Unity trimmed away when it packed it is put back in an
+        /// image of its own rect's size, where it sits in that rect; without, the image is the trimmed part only.
+        /// </summary>
+        public static Image<Bgra32> GetImage(this Sprite m_Sprite, bool alphaMask = true, bool keepSize = false)
         {
             // A sprite packed in a SpriteAtlas is cut from the atlas's render data. When the atlas has no entry for the
             // sprite, its texture is not loaded, or its rect is empty, the sprite's own render data is used instead
@@ -24,16 +31,18 @@ namespace AssetStudio
                 && spriteAtlasData.textureRect != null && spriteAtlasData.textureRect.width > 0f && spriteAtlasData.textureRect.height > 0f
                 && spriteAtlasData.texture.TryGet(out var m_AtlasTexture2D))
             {
-                return CutImage(m_Sprite, m_AtlasTexture2D, spriteAtlasData.textureRect, spriteAtlasData.textureRectOffset, spriteAtlasData.downscaleMultiplier, spriteAtlasData.settingsRaw);
+                var atlasAlpha = alphaMask ? spriteAtlasData.alphaTexture : null;
+                return CutImage(m_Sprite, m_AtlasTexture2D, atlasAlpha, spriteAtlasData.textureRect, spriteAtlasData.textureRectOffset, spriteAtlasData.downscaleMultiplier, spriteAtlasData.settingsRaw, keepSize);
             }
             if (m_Sprite.m_RD.texture.TryGet(out var m_Texture2D))
             {
-                return CutImage(m_Sprite, m_Texture2D, m_Sprite.m_RD.textureRect, m_Sprite.m_RD.textureRectOffset, m_Sprite.m_RD.downscaleMultiplier, m_Sprite.m_RD.settingsRaw);
+                var alpha = alphaMask ? m_Sprite.m_RD.alphaTexture : null;
+                return CutImage(m_Sprite, m_Texture2D, alpha, m_Sprite.m_RD.textureRect, m_Sprite.m_RD.textureRectOffset, m_Sprite.m_RD.downscaleMultiplier, m_Sprite.m_RD.settingsRaw, keepSize);
             }
             return null;
         }
 
-        private static Image<Bgra32> CutImage(Sprite m_Sprite, Texture2D m_Texture2D, Rectf textureRect, Vector2 textureRectOffset, float downscaleMultiplier, SpriteSettings settingsRaw)
+        private static Image<Bgra32> CutImage(Sprite m_Sprite, Texture2D m_Texture2D, PPtr<Texture2D> alphaTexture, Rectf textureRect, Vector2 textureRectOffset, float downscaleMultiplier, SpriteSettings settingsRaw, bool keepSize)
         {
             var originalImage = m_Texture2D.ConvertToImage(false);
             if (originalImage != null)
@@ -45,6 +54,11 @@ namespace AssetStudio
                         var width = (int)(m_Texture2D.m_Width / downscaleMultiplier);
                         var height = (int)(m_Texture2D.m_Height / downscaleMultiplier);
                         originalImage.Mutate(x => x.Resize(width, height));
+                    }
+                    // A PPtr of PathID 0 (no alpha texture) gives nothing: the sprite is cut as before
+                    if (alphaTexture != null && alphaTexture.TryGet(out var m_AlphaTexture2D))
+                    {
+                        ApplyAlphaMask(originalImage, m_AlphaTexture2D, m_Sprite.m_Name);
                     }
                     var rectX = Math.Max((int)Math.Floor(textureRect.x), 0);
                     var rectY = Math.Max((int)Math.Floor(textureRect.y), 0);
@@ -101,11 +115,85 @@ namespace AssetStudio
 
                     //Rectangle
                     spriteImage.Mutate(x => x.Flip(FlipMode.Vertical));
-                    return spriteImage;
+                    return keepSize ? PlaceInSpriteRect(m_Sprite, spriteImage, textureRectOffset) : spriteImage;
                 }
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The trimmed sprite image (rows top-down) put where it sits in the sprite's own rect (ported from
+        /// AssetStudioMod 79d192a): textureRectOffset is where the trimmed rect starts in the sprite rect, from its
+        /// bottom left. Pixels are copied, not blended, so the colour under alpha 0 stays; the rest is transparent.
+        /// The image itself comes back when it already has the rect's size.
+        /// </summary>
+        private static Image<Bgra32> PlaceInSpriteRect(Sprite m_Sprite, Image<Bgra32> image, Vector2 textureRectOffset)
+        {
+            var width = (int)Math.Round(m_Sprite.m_Rect.width);
+            var height = (int)Math.Round(m_Sprite.m_Rect.height);
+            if (width <= 0 || height <= 0 || (long)width * height > 1 << 28 || (width == image.Width && height == image.Height))
+            {
+                return image;
+            }
+            var left = (int)Math.Round(textureRectOffset.X);
+            var top = height - (int)Math.Round(textureRectOffset.Y) - image.Height;
+            var canvas = new Image<Bgra32>(width, height);
+            image.ProcessPixelRows(canvas, (imageRows, canvasRows) =>
+            {
+                for (var y = 0; y < imageRows.Height; y++)
+                {
+                    var canvasY = top + y;
+                    if (canvasY < 0 || canvasY >= canvasRows.Height)
+                    {
+                        continue;
+                    }
+                    var imageRow = imageRows.GetRowSpan(y);
+                    var canvasRow = canvasRows.GetRowSpan(canvasY);
+                    for (var x = 0; x < imageRow.Length; x++)
+                    {
+                        var canvasX = left + x;
+                        if (canvasX >= 0 && canvasX < canvasRow.Length)
+                        {
+                            canvasRow[canvasX] = imageRow[x];
+                        }
+                    }
+                }
+            });
+            image.Dispose();
+            return canvas;
+        }
+
+        /// <summary>
+        /// Sets the alpha of every pixel of the texture image to the red channel of the alpha texture, scaled to the
+        /// image's size first when the two differ (ported from AssetStudioMod ea09a8d, which averages R, G and B;
+        /// Unity's sprite shader reads the red channel, and an alpha texture is grey, so the two agree on real data).
+        /// The colour channels are kept as they are. Both images have Unity's rows, bottom-up.
+        /// </summary>
+        public static void ApplyAlphaMask(Image<Bgra32> image, Texture2D alphaTexture, string spriteName = null)
+        {
+            using var mask = alphaTexture.ConvertToImage(false);
+            if (mask == null)
+            {
+                Logger.Warning($"Sprite \"{spriteName}\": its alpha texture \"{alphaTexture.m_Name}\" could not be decoded, exported without it");
+                return;
+            }
+            if (mask.Width != image.Width || mask.Height != image.Height)
+            {
+                mask.Mutate(x => x.Resize(image.Width, image.Height));
+            }
+            image.ProcessPixelRows(mask, (imageRows, maskRows) =>
+            {
+                for (var y = 0; y < imageRows.Height; y++)
+                {
+                    var imageRow = imageRows.GetRowSpan(y);
+                    var maskRow = maskRows.GetRowSpan(y);
+                    for (var x = 0; x < imageRow.Length; x++)
+                    {
+                        imageRow[x].A = maskRow[x].R;
+                    }
+                }
+            });
         }
 
         /// <summary>

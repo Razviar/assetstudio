@@ -41,7 +41,8 @@ namespace AssetStudio.Tests
             {
                 binder.NameFilter, binder.ContainerFilter, binder.ExcludeNameFilter, binder.ExcludeContainerFilter,
                 binder.PathIDFilter, binder.GroupAssetsType, binder.StripPrefix, binder.FileNameFormat,
-                binder.MaxExportTasks, binder.Extract, binder.GameName, binder.Input, binder.Output
+                binder.MaxExportTasks, binder.Extract, binder.GameName, binder.Input, binder.Output,
+                binder.DropAlpha, binder.NoAlphaMask, binder.KeepSpriteSize, binder.UnpackNormalMaps
             };
             return (binder, command.Parse(new[] { "in", "out", "--game", "Normal" }.Concat(options).ToArray()));
         }
@@ -128,6 +129,42 @@ namespace AssetStudio.Tests
             Assert.True(result.GetValueForOption(binder.PathIDFilter).IsNullOrEmpty());
             Assert.True(result.GetValueForOption(binder.ExcludeNameFilter).IsNullOrEmpty());
             Assert.True(result.GetValueForOption(binder.ExcludeContainerFilter).IsNullOrEmpty());
+        }
+
+        [Fact]
+        public void ImageOptions_WhenNotGiven_KeepTheDefaults()
+        {
+            var (binder, result) = Parse();
+            Assert.Empty(result.Errors);
+            Assert.False(result.GetValueForOption(binder.DropAlpha));
+            // Sprite alpha masks are applied unless --no_alpha_mask is given
+            Assert.False(result.GetValueForOption(binder.NoAlphaMask));
+            Assert.False(result.GetValueForOption(binder.KeepSpriteSize));
+            Assert.False(result.GetValueForOption(binder.UnpackNormalMaps));
+        }
+
+        [Fact]
+        public void NoAlphaMask_IsAFlag()
+        {
+            var (binder, result) = Parse("--no_alpha_mask");
+            Assert.Empty(result.Errors);
+            Assert.True(result.GetValueForOption(binder.NoAlphaMask));
+        }
+
+        [Fact]
+        public void KeepSpriteSize_IsAFlag()
+        {
+            var (binder, result) = Parse("--keep_sprite_size");
+            Assert.Empty(result.Errors);
+            Assert.True(result.GetValueForOption(binder.KeepSpriteSize));
+        }
+
+        [Fact]
+        public void UnpackNormalMaps_IsAFlag()
+        {
+            var (binder, result) = Parse("--unpack_normal_maps");
+            Assert.Empty(result.Errors);
+            Assert.True(result.GetValueForOption(binder.UnpackNormalMaps));
         }
 
         [Fact]

@@ -60,6 +60,32 @@ namespace AssetStudio.Tests
         }
 
         [Fact]
+        public void WebpIsLosslessAndKeepsTheColourUnderAlphaZero()
+        {
+            var bytes = Write(ImageFormat.Webp, false);
+            Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
+            Assert.Equal("WEBP", System.Text.Encoding.ASCII.GetString(bytes, 8, 4));
+            using var image = Image.Load<Rgba32>(bytes);
+            Assert.Equal(new Rgba32(200, 100, 50, 0), image[0, 0]);
+            Assert.Equal(new Rgba32(10, 20, 30, 255), image[1, 0]);
+        }
+
+        [Fact]
+        public void DropAlphaWritesAnOpaqueWebp()
+        {
+            using var image = Image.Load<Rgba32>(Write(ImageFormat.Webp, true));
+            Assert.Equal(new Rgba32(200, 100, 50, 255), image[0, 0]);
+            Assert.Equal(new Rgba32(10, 20, 30, 255), image[1, 0]);
+        }
+
+        [Fact]
+        public void ModelTexturesStayPngWhenWebpIsChosen()
+        {
+            Assert.Equal(ImageFormat.Png, new ModelConverter.Options { imageFormat = ImageFormat.Webp }.TextureFormat);
+            Assert.Equal(ImageFormat.Tga, new ModelConverter.Options { imageFormat = ImageFormat.Tga }.TextureFormat);
+        }
+
+        [Fact]
         public void JpegIsTheSameEitherWay()
         {
             Assert.Equal(Write(ImageFormat.Jpeg, false), Write(ImageFormat.Jpeg, true));

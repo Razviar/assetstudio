@@ -10,6 +10,8 @@ namespace AssetStudio
         public uint size;
         public string path;
 
+        public StreamingInfo() { }
+
         public StreamingInfo(ObjectReader reader)
         {
             var version = reader.version;
@@ -33,6 +35,8 @@ namespace AssetStudio
         public int m_Aniso;
         public float m_MipBias;
         public int m_WrapMode;
+
+        public GLTextureSettings() { }
 
         public GLTextureSettings(ObjectReader reader)
         {
@@ -66,6 +70,14 @@ namespace AssetStudio
         public bool m_MipMap;
         public int m_MipCount;
         public GLTextureSettings m_TextureSettings;
+        /// <summary>
+        /// Unity's TextureUsageMode, which the file calls m_LightmapFormat. 3 (NormalmapDXT5nm) marks a normal map
+        /// stored for Unity's UnpackNormalmapRGorAG: x in alpha (DXT5nm, red left at 1) or in red (BC5, alpha left
+        /// at 1), y in green, and no z. 0 when the file is older than Unity 3. Left out of the JSON export, which
+        /// writes the same fields as before it was kept.
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public int m_LightmapFormat;
         public byte[] m_PlatformBlob;
         public ResourceReader image_data;
         public StreamingInfo m_StreamData;
@@ -147,7 +159,7 @@ namespace AssetStudio
             m_TextureSettings = new GLTextureSettings(reader);
             if (version[0] >= 3) //3.0 and up
             {
-                var m_LightmapFormat = reader.ReadInt32();
+                m_LightmapFormat = reader.ReadInt32();
             }
             if (version[0] > 3 || (version[0] == 3 && version[1] >= 5)) //3.5.0 and up
             {

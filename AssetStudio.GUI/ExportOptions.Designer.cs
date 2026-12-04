@@ -60,6 +60,7 @@ namespace AssetStudio.GUI
             convertAudio = new CheckBox();
             panel1 = new Panel();
             totga = new RadioButton();
+            towebp = new RadioButton();
             tojpg = new RadioButton();
             topng = new RadioButton();
             tobmp = new RadioButton();
@@ -72,6 +73,9 @@ namespace AssetStudio.GUI
             overwriteExisting = new CheckBox();
             rawResourceData = new CheckBox();
             rawByteArray = new CheckBox();
+            spriteAlphaMask = new CheckBox();
+            keepSpriteSize = new CheckBox();
+            unpackNormalMaps = new CheckBox();
             fileNameFormatLabel = new Label();
             fileNameFormat = new ComboBox();
             maxExportTasksLabel = new Label();
@@ -108,7 +112,7 @@ namespace AssetStudio.GUI
             // 
             // OKbutton
             // 
-            OKbutton.Location = new System.Drawing.Point(480, 428);
+            OKbutton.Location = new System.Drawing.Point(480, 489);
             OKbutton.Margin = new Padding(4);
             OKbutton.Name = "OKbutton";
             OKbutton.Size = new System.Drawing.Size(88, 26);
@@ -120,7 +124,7 @@ namespace AssetStudio.GUI
             // Cancel
             // 
             Cancel.DialogResult = DialogResult.Cancel;
-            Cancel.Location = new System.Drawing.Point(576, 428);
+            Cancel.Location = new System.Drawing.Point(576, 489);
             Cancel.Margin = new Padding(4);
             Cancel.Name = "Cancel";
             Cancel.Size = new System.Drawing.Size(88, 26);
@@ -159,14 +163,14 @@ namespace AssetStudio.GUI
             groupBox1.Margin = new Padding(4);
             groupBox1.Name = "groupBox1";
             groupBox1.Padding = new Padding(4);
-            groupBox1.Size = new System.Drawing.Size(271, 433);
+            groupBox1.Size = new System.Drawing.Size(271, 457);
             groupBox1.TabIndex = 9;
             groupBox1.TabStop = false;
             groupBox1.Text = "Export";
             // 
             // removeTexNameButton
             // 
-            removeTexNameButton.Location = new System.Drawing.Point(186, 387);
+            removeTexNameButton.Location = new System.Drawing.Point(186, 411);
             removeTexNameButton.Name = "removeTexNameButton";
             removeTexNameButton.Size = new System.Drawing.Size(71, 23);
             removeTexNameButton.TabIndex = 41;
@@ -176,7 +180,7 @@ namespace AssetStudio.GUI
             // 
             // addTexNameButton
             // 
-            addTexNameButton.Location = new System.Drawing.Point(199, 358);
+            addTexNameButton.Location = new System.Drawing.Point(199, 382);
             addTexNameButton.Name = "addTexNameButton";
             addTexNameButton.Size = new System.Drawing.Size(42, 23);
             addTexNameButton.TabIndex = 13;
@@ -187,7 +191,7 @@ namespace AssetStudio.GUI
             // texNameComboBox
             // 
             texNameComboBox.FormattingEnabled = true;
-            texNameComboBox.Location = new System.Drawing.Point(8, 373);
+            texNameComboBox.Location = new System.Drawing.Point(8, 397);
             texNameComboBox.Name = "texNameComboBox";
             texNameComboBox.Size = new System.Drawing.Size(81, 23);
             texNameComboBox.TabIndex = 38;
@@ -196,7 +200,7 @@ namespace AssetStudio.GUI
             // label10
             // 
             label10.AutoSize = true;
-            label10.Location = new System.Drawing.Point(9, 355);
+            label10.Location = new System.Drawing.Point(9, 379);
             label10.Margin = new Padding(4, 0, 4, 0);
             label10.Name = "label10";
             label10.Size = new System.Drawing.Size(142, 15);
@@ -208,7 +212,7 @@ namespace AssetStudio.GUI
             texTypeComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
             texTypeComboBox.FormattingEnabled = true;
             texTypeComboBox.Items.AddRange(new object[] { "Diffuse", "NormalMap", "Specular", "Bump", "Ambient", "Emissive", "Reflection", "Displacement" });
-            texTypeComboBox.Location = new System.Drawing.Point(95, 373);
+            texTypeComboBox.Location = new System.Drawing.Point(95, 397);
             texTypeComboBox.Name = "texTypeComboBox";
             texTypeComboBox.Size = new System.Drawing.Size(79, 23);
             texTypeComboBox.TabIndex = 35;
@@ -220,7 +224,7 @@ namespace AssetStudio.GUI
             uvTypesComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
             uvTypesComboBox.FormattingEnabled = true;
             uvTypesComboBox.Items.AddRange(new object[] { "Diffuse", "NormalMap", "Specular", "Bump", "Ambient", "Emissive", "Reflection", "Displacement" });
-            uvTypesComboBox.Location = new System.Drawing.Point(89, 329);
+            uvTypesComboBox.Location = new System.Drawing.Point(89, 353);
             uvTypesComboBox.Name = "uvTypesComboBox";
             uvTypesComboBox.Size = new System.Drawing.Size(106, 23);
             uvTypesComboBox.TabIndex = 34;
@@ -229,7 +233,7 @@ namespace AssetStudio.GUI
             // uvEnabledCheckBox
             // 
             uvEnabledCheckBox.AutoSize = true;
-            uvEnabledCheckBox.Location = new System.Drawing.Point(201, 333);
+            uvEnabledCheckBox.Location = new System.Drawing.Point(201, 357);
             uvEnabledCheckBox.Name = "uvEnabledCheckBox";
             uvEnabledCheckBox.Size = new System.Drawing.Size(60, 19);
             uvEnabledCheckBox.TabIndex = 33;
@@ -242,7 +246,7 @@ namespace AssetStudio.GUI
             uvsComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
             uvsComboBox.FormattingEnabled = true;
             uvsComboBox.Items.AddRange(new object[] { "UV0", "UV1", "UV2", "UV3", "UV4", "UV5", "UV6", "UV7" });
-            uvsComboBox.Location = new System.Drawing.Point(8, 329);
+            uvsComboBox.Location = new System.Drawing.Point(8, 353);
             uvsComboBox.Name = "uvsComboBox";
             uvsComboBox.Size = new System.Drawing.Size(75, 23);
             uvsComboBox.TabIndex = 32;
@@ -252,7 +256,7 @@ namespace AssetStudio.GUI
             // canExportCheckBox
             // 
             canExportCheckBox.AutoSize = true;
-            canExportCheckBox.Location = new System.Drawing.Point(200, 287);
+            canExportCheckBox.Location = new System.Drawing.Point(200, 311);
             canExportCheckBox.Name = "canExportCheckBox";
             canExportCheckBox.Size = new System.Drawing.Size(60, 19);
             canExportCheckBox.TabIndex = 31;
@@ -263,7 +267,7 @@ namespace AssetStudio.GUI
             // label8
             // 
             label8.AutoSize = true;
-            label8.Location = new System.Drawing.Point(8, 267);
+            label8.Location = new System.Drawing.Point(8, 291);
             label8.Margin = new Padding(4, 0, 4, 0);
             label8.Name = "label8";
             label8.Size = new System.Drawing.Size(132, 15);
@@ -273,7 +277,7 @@ namespace AssetStudio.GUI
             // canParseCheckBox
             // 
             canParseCheckBox.AutoSize = true;
-            canParseCheckBox.Location = new System.Drawing.Point(140, 287);
+            canParseCheckBox.Location = new System.Drawing.Point(140, 311);
             canParseCheckBox.Name = "canParseCheckBox";
             canParseCheckBox.Size = new System.Drawing.Size(54, 19);
             canParseCheckBox.TabIndex = 29;
@@ -285,8 +289,8 @@ namespace AssetStudio.GUI
             // 
             typesComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
             typesComboBox.FormattingEnabled = true;
-            typesComboBox.Items.AddRange(new object[] { ClassIDType.Animation, ClassIDType.AnimationClip, ClassIDType.Animator, ClassIDType.AnimatorController, ClassIDType.AnimatorOverrideController, ClassIDType.AssetBundle, ClassIDType.AudioClip, ClassIDType.Avatar, ClassIDType.Font, ClassIDType.GameObject, ClassIDType.IndexObject, ClassIDType.Material, ClassIDType.Mesh, ClassIDType.MeshFilter, ClassIDType.MeshRenderer, ClassIDType.MiHoYoBinData, ClassIDType.MonoBehaviour, ClassIDType.MonoScript, ClassIDType.MovieTexture, ClassIDType.PlayerSettings, ClassIDType.RectTransform, ClassIDType.Shader, ClassIDType.SkinnedMeshRenderer, ClassIDType.Sprite, ClassIDType.SpriteAtlas, ClassIDType.TextAsset, ClassIDType.Texture2D, ClassIDType.Transform, ClassIDType.VideoClip, ClassIDType.ResourceManager });
-            typesComboBox.Location = new System.Drawing.Point(7, 285);
+            typesComboBox.Items.AddRange(new object[] { ClassIDType.Animation, ClassIDType.AnimationClip, ClassIDType.Animator, ClassIDType.AnimatorController, ClassIDType.AnimatorOverrideController, ClassIDType.AssetBundle, ClassIDType.AudioClip, ClassIDType.Avatar, ClassIDType.Font, ClassIDType.GameObject, ClassIDType.IndexObject, ClassIDType.Material, ClassIDType.Mesh, ClassIDType.MeshFilter, ClassIDType.MeshRenderer, ClassIDType.MiHoYoBinData, ClassIDType.MonoBehaviour, ClassIDType.MonoScript, ClassIDType.MovieTexture, ClassIDType.PlayerSettings, ClassIDType.RectTransform, ClassIDType.Shader, ClassIDType.SkinnedMeshRenderer, ClassIDType.Sprite, ClassIDType.SpriteAtlas, ClassIDType.TextAsset, ClassIDType.Texture2D, ClassIDType.Texture2DArray, ClassIDType.Transform, ClassIDType.VideoClip, ClassIDType.ResourceManager });
+            typesComboBox.Location = new System.Drawing.Point(7, 309);
             typesComboBox.Name = "typesComboBox";
             typesComboBox.Size = new System.Drawing.Size(127, 23);
             typesComboBox.TabIndex = 28;
@@ -296,7 +300,7 @@ namespace AssetStudio.GUI
             // label6
             // 
             label6.AutoSize = true;
-            label6.Location = new System.Drawing.Point(7, 311);
+            label6.Location = new System.Drawing.Point(7, 335);
             label6.Margin = new Padding(4, 0, 4, 0);
             label6.Name = "label6";
             label6.Size = new System.Drawing.Size(119, 15);
@@ -318,7 +322,7 @@ namespace AssetStudio.GUI
             assetGroupOptions.DropDownStyle = ComboBoxStyle.DropDownList;
             assetGroupOptions.FormattingEnabled = true;
             assetGroupOptions.Items.AddRange(new object[] { "type name", "container path", "source file name", "do not group" });
-            assetGroupOptions.Location = new System.Drawing.Point(7, 240);
+            assetGroupOptions.Location = new System.Drawing.Point(7, 264);
             assetGroupOptions.Margin = new Padding(4);
             assetGroupOptions.Name = "assetGroupOptions";
             assetGroupOptions.Size = new System.Drawing.Size(173, 23);
@@ -327,7 +331,7 @@ namespace AssetStudio.GUI
             // label7
             // 
             label7.AutoSize = true;
-            label7.Location = new System.Drawing.Point(8, 221);
+            label7.Location = new System.Drawing.Point(8, 245);
             label7.Margin = new Padding(4, 0, 4, 0);
             label7.Name = "label7";
             label7.Size = new System.Drawing.Size(140, 15);
@@ -399,6 +403,7 @@ namespace AssetStudio.GUI
             // 
             // panel1
             // 
+            panel1.Controls.Add(towebp);
             panel1.Controls.Add(totga);
             panel1.Controls.Add(tojpg);
             panel1.Controls.Add(topng);
@@ -406,8 +411,19 @@ namespace AssetStudio.GUI
             panel1.Location = new System.Drawing.Point(24, 174);
             panel1.Margin = new Padding(4);
             panel1.Name = "panel1";
-            panel1.Size = new System.Drawing.Size(236, 38);
+            panel1.Size = new System.Drawing.Size(236, 62);
             panel1.TabIndex = 5;
+            // 
+            // towebp
+            // 
+            towebp.AutoSize = true;
+            towebp.Location = new System.Drawing.Point(4, 35);
+            towebp.Margin = new Padding(4);
+            towebp.Name = "towebp";
+            towebp.Size = new System.Drawing.Size(52, 19);
+            towebp.TabIndex = 5;
+            towebp.Text = "Webp";
+            towebp.UseVisualStyleBackColor = true;
             // 
             // totga
             // 
@@ -704,6 +720,9 @@ namespace AssetStudio.GUI
             //
             // groupBox3
             //
+            groupBox3.Controls.Add(unpackNormalMaps);
+            groupBox3.Controls.Add(keepSpriteSize);
+            groupBox3.Controls.Add(spriteAlphaMask);
             groupBox3.Controls.Add(maxExportTasks);
             groupBox3.Controls.Add(maxExportTasksLabel);
             groupBox3.Controls.Add(fileNameFormat);
@@ -717,7 +736,7 @@ namespace AssetStudio.GUI
             groupBox3.Margin = new Padding(4);
             groupBox3.Name = "groupBox3";
             groupBox3.Padding = new Padding(4);
-            groupBox3.Size = new System.Drawing.Size(380, 137);
+            groupBox3.Size = new System.Drawing.Size(380, 191);
             groupBox3.TabIndex = 13;
             groupBox3.TabStop = false;
             groupBox3.Text = "Output";
@@ -761,7 +780,7 @@ namespace AssetStudio.GUI
             // rawResourceData
             //
             rawResourceData.AutoSize = true;
-            rawResourceData.Location = new System.Drawing.Point(8, 105);
+            rawResourceData.Location = new System.Drawing.Point(204, 78);
             rawResourceData.Margin = new Padding(4);
             rawResourceData.Name = "rawResourceData";
             rawResourceData.Size = new System.Drawing.Size(153, 19);
@@ -781,6 +800,44 @@ namespace AssetStudio.GUI
             rawByteArray.Text = "Raw: MonoBehaviour bytes";
             toolTip.SetToolTip(rawByteArray, "Export → Raw also writes a MonoBehaviour's first field, when it is a byte array,\r\nnext to its .dat as name.bytes. A file without type trees does not say what\r\nthat field is: the four bytes after the name are taken as the array's length.");
             rawByteArray.UseVisualStyleBackColor = true;
+            //
+            // spriteAlphaMask
+            //
+            spriteAlphaMask.AutoSize = true;
+            spriteAlphaMask.Checked = true;
+            spriteAlphaMask.CheckState = CheckState.Checked;
+            spriteAlphaMask.Location = new System.Drawing.Point(8, 105);
+            spriteAlphaMask.Margin = new Padding(4);
+            spriteAlphaMask.Name = "spriteAlphaMask";
+            spriteAlphaMask.Size = new System.Drawing.Size(165, 19);
+            spriteAlphaMask.TabIndex = 9;
+            spriteAlphaMask.Text = "Apply sprite alpha masks";
+            toolTip.SetToolTip(spriteAlphaMask, "A sprite whose alpha Unity keeps in a second texture (ETC1 split alpha)\r\ntakes its alpha from it. Other sprites are the same either way.");
+            spriteAlphaMask.UseVisualStyleBackColor = true;
+            //
+            // keepSpriteSize
+            //
+            keepSpriteSize.AutoSize = true;
+            keepSpriteSize.Location = new System.Drawing.Point(8, 132);
+            keepSpriteSize.Margin = new Padding(4);
+            keepSpriteSize.Name = "keepSpriteSize";
+            keepSpriteSize.Size = new System.Drawing.Size(165, 19);
+            keepSpriteSize.TabIndex = 10;
+            keepSpriteSize.Text = "Keep original sprite sizes";
+            toolTip.SetToolTip(keepSpriteSize, "Exports each sprite at the size of its own rect, with the transparent border\r\nUnity trimmed off when it packed the sprite put back.");
+            keepSpriteSize.UseVisualStyleBackColor = true;
+            //
+            // unpackNormalMaps
+            //
+            unpackNormalMaps.AutoSize = true;
+            unpackNormalMaps.Location = new System.Drawing.Point(8, 159);
+            unpackNormalMaps.Margin = new Padding(4);
+            unpackNormalMaps.Name = "unpackNormalMaps";
+            unpackNormalMaps.Size = new System.Drawing.Size(135, 19);
+            unpackNormalMaps.TabIndex = 11;
+            unpackNormalMaps.Text = "Unpack normal maps";
+            toolTip.SetToolTip(unpackNormalMaps, "Texture2D normal maps Unity stores packed (DXT5nm or BC5: x and y only)\r\ncome out as ordinary normal maps, blue rebuilt and alpha opaque.");
+            unpackNormalMaps.UseVisualStyleBackColor = true;
             //
             // fileNameFormatLabel
             //
@@ -833,7 +890,7 @@ namespace AssetStudio.GUI
             // 
             // Reset
             // 
-            Reset.Location = new System.Drawing.Point(300, 428);
+            Reset.Location = new System.Drawing.Point(300, 489);
             Reset.Name = "Reset";
             Reset.Size = new System.Drawing.Size(88, 26);
             Reset.TabIndex = 12;
@@ -847,7 +904,7 @@ namespace AssetStudio.GUI
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             CancelButton = Cancel;
-            ClientSize = new System.Drawing.Size(677, 467);
+            ClientSize = new System.Drawing.Size(677, 528);
             Controls.Add(Reset);
             Controls.Add(groupBox3);
             Controls.Add(groupBox2);
@@ -890,6 +947,7 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.RadioButton topng;
         private System.Windows.Forms.RadioButton tobmp;
         private System.Windows.Forms.RadioButton totga;
+        private System.Windows.Forms.RadioButton towebp;
         private System.Windows.Forms.CheckBox convertAudio;
         private System.Windows.Forms.Panel panel1;
         private System.Windows.Forms.GroupBox groupBox2;
@@ -943,5 +1001,8 @@ namespace AssetStudio.GUI
         private ComboBox fileNameFormat;
         private Label maxExportTasksLabel;
         private NumericUpDown maxExportTasks;
+        private CheckBox spriteAlphaMask;
+        private CheckBox keepSpriteSize;
+        private CheckBox unpackNormalMaps;
     }
 }

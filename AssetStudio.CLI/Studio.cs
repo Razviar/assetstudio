@@ -37,6 +37,12 @@ namespace AssetStudio.CLI
         public static bool RawResourceData = false;
         // From --raw_byte_array: see RawExport.WriteLeadingByteArray
         public static bool RawByteArray = false;
+        // Off with --no_alpha_mask: see SpriteHelper.GetImage
+        public static bool SpriteAlphaMask = true;
+        // From --keep_sprite_size: see SpriteHelper.GetImage
+        public static bool KeepSpriteSize = false;
+        // From --unpack_normal_maps: see Texture2DExtensions.ConvertToImage
+        public static bool UnpackNormalMaps = false;
         // From --filename_format: see ExportPaths.FileName
         public static FileNameFormat FileNameFormat = FileNameFormat.Name;
         // From --strip_prefix: see ExportPaths.StripPrefix
@@ -316,6 +322,11 @@ namespace AssetStudio.CLI
                     if (!string.IsNullOrEmpty(m_Texture2D.m_StreamData?.path))
                         assetItem.FullSize = asset.byteSize + m_Texture2D.m_StreamData.size;
                     exportable = ClassIDType.Texture2D.CanExport();
+                    break;
+                case Texture2DArray m_Texture2DArray:
+                    if (!string.IsNullOrEmpty(m_Texture2DArray.m_StreamData?.path))
+                        assetItem.FullSize = asset.byteSize + m_Texture2DArray.m_StreamData.size;
+                    exportable = ClassIDType.Texture2DArray.CanExport();
                     break;
                 case AudioClip m_AudioClip:
                     if (!string.IsNullOrEmpty(m_AudioClip.m_Source))

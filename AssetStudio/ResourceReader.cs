@@ -46,6 +46,29 @@ namespace AssetStudio
             this.size = size;
         }
 
+        private ResourceReader(ResourceReader source, long start, long length)
+        {
+            needSearch = source.needSearch;
+            path = source.path;
+            assetsFile = source.assetsFile;
+            reader = source.reader;
+            offset = source.offset + start;
+            size = length;
+        }
+
+        /// <summary>
+        /// A reader of <paramref name="length"/> bytes of this one's data from <paramref name="start"/> (counted from
+        /// the start of this one's data), in the same file or stream: one slice of a Texture2DArray.
+        /// </summary>
+        public ResourceReader Slice(long start, long length)
+        {
+            if (start < 0 || length < 0 || start + length > size)
+            {
+                throw new System.ArgumentOutOfRangeException(nameof(start), $"bytes {start} to {start + length} are not within the {size} bytes of the data");
+            }
+            return new ResourceReader(this, start, length);
+        }
+
         private BinaryReader GetReader()
         {
             if (needSearch)

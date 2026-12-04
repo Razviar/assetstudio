@@ -50,6 +50,9 @@ namespace AssetStudio.GUI
             key.Value = Properties.Settings.Default.key;
             minimalAssetMap.Checked = Properties.Settings.Default.minimalAssetMap;
             dropAlpha.Checked = Properties.Settings.Default.dropAlpha;
+            spriteAlphaMask.Checked = Properties.Settings.Default.spriteAlphaMask;
+            keepSpriteSize.Checked = Properties.Settings.Default.keepSpriteSize;
+            unpackNormalMaps.Checked = Properties.Settings.Default.unpackNormalMaps;
             allowDuplicates.Checked = Properties.Settings.Default.allowDuplicates;
             overwriteExisting.Checked = Properties.Settings.Default.overwriteExisting;
             rawResourceData.Checked = Properties.Settings.Default.rawResourceData;
@@ -108,6 +111,9 @@ namespace AssetStudio.GUI
             Properties.Settings.Default.key = (byte)key.Value;
             Properties.Settings.Default.minimalAssetMap = minimalAssetMap.Checked;
             Properties.Settings.Default.dropAlpha = dropAlpha.Checked;
+            Properties.Settings.Default.spriteAlphaMask = spriteAlphaMask.Checked;
+            Properties.Settings.Default.keepSpriteSize = keepSpriteSize.Checked;
+            Properties.Settings.Default.unpackNormalMaps = unpackNormalMaps.Checked;
             Properties.Settings.Default.allowDuplicates = allowDuplicates.Checked;
             Properties.Settings.Default.overwriteExisting = overwriteExisting.Checked;
             Properties.Settings.Default.rawResourceData = rawResourceData.Checked;

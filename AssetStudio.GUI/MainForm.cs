@@ -629,6 +629,7 @@ namespace AssetStudio.GUI
                 switch (lastSelectedItem.Type)
                 {
                     case ClassIDType.Texture2D:
+                    case ClassIDType.Texture2DArray:
                     case ClassIDType.Sprite:
                         {
                             if (enablePreview.Checked && imageTexture != null)
@@ -1151,6 +1152,9 @@ namespace AssetStudio.GUI
                     case Texture2D m_Texture2D:
                         PreviewTexture2D(assetItem, m_Texture2D);
                         break;
+                    case Texture2DArray m_Texture2DArray:
+                        PreviewTexture2DArray(assetItem, m_Texture2DArray);
+                        break;
                     case AudioClip m_AudioClip:
                         PreviewAudioClip(assetItem, m_AudioClip);
                         break;
@@ -1205,7 +1209,7 @@ namespace AssetStudio.GUI
 
         private void PreviewTexture2D(AssetItem assetItem, Texture2D m_Texture2D)
         {
-            var image = m_Texture2D.ConvertToImage(true);
+            var image = m_Texture2D.ConvertToImage(true, Properties.Settings.Default.unpackNormalMaps);
             if (image != null)
             {
                 var bitmap = new DirectBitmap(image.ConvertToBytes(), m_Texture2D.m_Width, m_Texture2D.m_Height);
@@ -1254,6 +1258,24 @@ namespace AssetStudio.GUI
                 PreviewTexture(bitmap);
 
                 StatusStripUpdate("'Ctrl'+'R'/'G'/'B'/'A' for Channel Toggle");
+            }
+            else
+            {
+                StatusStripUpdate("Unsupported image for preview");
+            }
+        }
+
+        // The first slice only; an export writes every slice
+        private void PreviewTexture2DArray(AssetItem assetItem, Texture2DArray m_Texture2DArray)
+        {
+            assetItem.InfoText = $"Width: {m_Texture2DArray.m_Width}\nHeight: {m_Texture2DArray.m_Height}\nSlices: {m_Texture2DArray.m_Depth}\nFormat: {m_Texture2DArray.m_Format}";
+            var image = m_Texture2DArray.m_Depth > 0 ? m_Texture2DArray.ConvertSliceToImage(0, true) : null;
+            if (image != null)
+            {
+                var bitmap = new DirectBitmap(image.ConvertToBytes(), image.Width, image.Height);
+                image.Dispose();
+                PreviewTexture(bitmap);
+                StatusStripUpdate($"Slice 0 of {m_Texture2DArray.m_Depth} shown; an export writes each slice as {assetItem.Text}_<index>");
             }
             else
             {
@@ -1739,7 +1761,7 @@ namespace AssetStudio.GUI
 
         private void PreviewSprite(AssetItem assetItem, Sprite m_Sprite)
         {
-            var image = m_Sprite.GetImage();
+            var image = m_Sprite.GetImage(Properties.Settings.Default.spriteAlphaMask, Properties.Settings.Default.keepSpriteSize);
             if (image != null)
             {
                 var bitmap = new DirectBitmap(image.ConvertToBytes(), image.Width, image.Height);

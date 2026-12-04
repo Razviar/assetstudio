@@ -35,6 +35,21 @@ namespace AssetStudio
             }
         }
 
+        /// <summary>
+        /// A converter for image data that is not a Texture2D's own, such as one slice of a Texture2DArray.
+        /// Switch data is decoded as it is (no deswizzle: that needs a Texture2D's platform blob).
+        /// </summary>
+        public Texture2DConverter(ResourceReader imageData, int width, int height, TextureFormat textureFormat, int[] version, BuildTarget platform)
+        {
+            reader = imageData;
+            m_Width = width;
+            m_Height = height;
+            m_TextureFormat = textureFormat;
+            this.version = version;
+            this.platform = platform;
+            outPutSize = m_Width * m_Height * 4;
+        }
+
         private void SetupSwitchSwizzle(Texture2D m_Texture2D)
         {
             //the data of a Switch texture is swizzled (block linear), the third int of m_PlatformBlob is log2 of the block height in gobs

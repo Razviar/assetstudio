@@ -45,6 +45,11 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 - **Exclude** next to the Asset List search box turns the search around: the assets it matches by name, container or PathID are hidden and the rest are shown.
 - `--export_type DumpJSON` (CLI) and **Export → Dump (JSON)** (GUI) write any asset's type-tree fields as JSON, the Dump export's content in JSON. `JSON` keeps writing the type tree only for MonoBehaviours. Objects of a file without type trees are written as `JSON` writes them.
 - Shader export no longer crashes the program (exit code 139) on a DX11 program the HLSL decompiler cannot read: the disassembler it falls back to was given a wrong address. Such programs are now disassembled. A program's DXBC container is checked before native code reads it, and one that is broken is written as a comment.
+- A sprite whose alpha Unity keeps in a second texture (ETC1 split alpha) takes its alpha from it, so it exports transparent instead of opaque. `--no_alpha_mask` (CLI) or unticking **Apply sprite alpha masks** in **Options → Export options** (GUI) exports it as before. Other sprites are unchanged.
+- `--keep_sprite_size` (CLI) and **Keep original sprite sizes** in **Options → Export options** (GUI) export each sprite at the size of its own rect, with the transparent border Unity trimmed off when it packed the sprite put back. Off by default.
+- `--unpack_normal_maps` (CLI) and **Unpack normal maps** in **Options → Export options** (GUI) export Texture2D normal maps that Unity stores packed (DXT5nm or BC5, x and y only) as ordinary normal maps, with z rebuilt in blue and alpha opaque. Off by default.
+- Texture2DArray assets are listed and exported: each slice as its own image, named `<name>_<index>` with the index counted from 0, in the image format chosen for Texture2D (with **Convert Texture2D** off, each slice's raw data as `.tex`). The GUI shows the first slice. Type options saved by an earlier version get Texture2DArray added, parsed and exported.
+- `--image_format Webp` (CLI) and **Webp** in **Options → Export options** (GUI) write Texture2D and Sprite images as lossless WebP, smaller than PNG with the same pixels. A model's textures are still written as PNG, since few FBX readers load WebP.
 
 **2.6.2**
 
@@ -109,7 +114,8 @@ With the default export type (`Convert`):
 
 | Asset | Exported as |
 |---|---|
-| Texture2D, Sprite | PNG (default), JPEG, BMP or TGA |
+| Texture2D, Sprite | PNG (default), JPEG, BMP, TGA or lossless WebP |
+| Texture2DArray | one image per slice, `<name>_0`, `<name>_1`..., in the Texture2D format |
 | AudioClip | WAV (through FMOD) |
 | Mesh | OBJ |
 | GameObject, Animator | FBX, with its meshes, materials, textures and (optionally) animations |
@@ -142,7 +148,10 @@ With the default export type (`Convert`):
 - A signed value s is written as s + 128, so 0 becomes mid-grey.
 - Switch textures are unswizzled. Textures swizzled for other consoles are not.
 - PNG, BMP and TGA keep the alpha channel. Some games use a texture's alpha as a mask for a shader rather than as transparency. The colour under alpha 0 is still in the file, but most viewers show those pixels as empty or black. `--drop_alpha` (CLI) or **Export images without alpha** in **Options → Export options** (GUI) writes the image opaque: it looks the way a JPEG shows it, without the JPEG's loss. In the GUI preview, Ctrl+A turns the alpha channel off and on. Textures written with exported models always keep their alpha.
+- Normal maps that Unity stores packed (DXT5nm or BC5) export as stored. `--unpack_normal_maps` (CLI) or **Unpack normal maps** (GUI) rebuilds them as ordinary normal maps.
+- A Texture2DArray exports one image per slice, `<name>_0`, `<name>_1`...
 - A sprite is cut from its texture by its texture rect. A sprite whose texture rect is empty is drawn from its mesh instead: each triangle takes the pixels its UVs point at. Diced sprites (for example Naninovel's SpriteDicing, whose texture is a jumble of square tiles) come out whole this way.
+- A sprite whose alpha is in a second texture (ETC1 split alpha) takes its alpha from it; `--no_alpha_mask` turns that off. Unity trims a sprite's transparent border when it packs it: `--keep_sprite_size` (CLI) or **Keep original sprite sizes** (GUI) puts it back.
 
 ### Shaders
 
@@ -246,7 +255,7 @@ Options:
   --group_assets <ByContainer|BySource|ByType|None>      Specify how exported assets should be grouped. [default: ByType]
   --strip_prefix <prefix>                                With --group_assets ByContainer, leave this start off each container's folders: "assets/art" puts assets/art/cards/x.png in cards. '/' and '\' are alike and case is ignored. A container that does not start with it keeps its whole path.
   --export_type <Convert|Dump|DumpJSON|JSON|Raw>         Specify how assets should be exported. [default: Convert]
-  --image_format <Bmp|Jpeg|Png|Tga>                      Specify texture export format for Texture2D and Sprite assets (Png, Jpeg, Bmp, Tga). [default: Png]
+  --image_format <Bmp|Jpeg|Png|Tga|Webp>                 Specify texture export format for Texture2D and Sprite assets (Png, Jpeg, Bmp, Tga, Webp). Webp is lossless; models keep Png textures. [default: Png]
   --filename_format <Name|Name_PathID|PathID>            Name exported files after the asset's name, its name and PathID ("name @123"), or its PathID alone. [default: Name]
   --key <key>                                            XOR key to decrypt MiHoYoBinData.
   --ai_file <ai_file>                                    Specify asset_index json file path (to recover GI containers).
@@ -256,6 +265,9 @@ Options:
   --drop_alpha                                           Write Texture2D and Sprite images without their alpha channel, every pixel opaque. For textures whose alpha is a mask for a shader rather than transparency: the image then shows the colour stored under it, as a Jpeg does.
   --raw_resource_data                                    With --export_type Raw, also write the data a Texture2D, AudioClip or VideoClip keeps in a .resS or .resource file, next to its .dat as name.resS or name.resource.
   --raw_byte_array                                       With --export_type Raw, also write a MonoBehaviour's first field, when it is a byte array, next to its .dat as name.bytes. A file without type trees does not say what that field is: the four bytes after the name are taken as the array's length.
+  --no_alpha_mask                                        Export sprites without their alpha texture. A sprite whose alpha Unity keeps in a second texture (ETC1 split alpha) otherwise takes its alpha from it; other sprites are the same either way.
+  --keep_sprite_size                                     Export each sprite at the size of its own rect, with the transparent border Unity trimmed off when it packed the sprite put back, instead of the trimmed part only.
+  --unpack_normal_maps                                   Export Texture2D normal maps that Unity stores packed (DXT5nm or BC5, x and y only) as ordinary normal maps: x in red, y in green, z rebuilt in blue, alpha opaque. Other textures are the same either way.
   --max_export_tasks <count>                             How many assets are exported at once. 0 uses one per CPU core. [default: 0]
   --extract                                              Only unpack the input's bundles (and web, blk and block files) into the output folder, each into a <file>_unpacked folder of its inner files. Nothing is exported, and the filters do not apply.
   --version                                              Show version information
