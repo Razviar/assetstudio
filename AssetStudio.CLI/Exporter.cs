@@ -45,21 +45,24 @@ namespace AssetStudio.CLI
             if (m_AudioData == null || m_AudioData.Length == 0)
                 return false;
             var converter = new AudioClipConverter(m_AudioClip);
+            string exportFullPath;
             if (Properties.Settings.Default.convertAudio && converter.IsSupport)
             {
-                if (!TryExportFile(exportPath, item, ".wav", out var exportFullPath))
+                if (!TryExportFile(exportPath, item, ".wav", out exportFullPath))
                     return false;
-                var buffer = converter.ConvertToWav();
-                if (buffer == null)
-                    return false;
-                File.WriteAllBytes(exportFullPath, buffer);
+                var buffer = converter.ConvertToWav(m_AudioData, out var error);
+                if (buffer != null)
+                {
+                    File.WriteAllBytes(exportFullPath, buffer);
+                    return true;
+                }
+                // FMOD cannot decode every format it is given (XMA on a PC, a damaged clip): the clip's own data
+                // is written instead, as with conversion off, where nothing was written before
+                Logger.Warning($"AudioClip \"{item.Text}\" could not be converted to WAV ({error}): exported as {converter.GetExtensionName()} instead");
             }
-            else
-            {
-                if (!TryExportFile(exportPath, item, converter.GetExtensionName(), out var exportFullPath))
-                    return false;
-                File.WriteAllBytes(exportFullPath, m_AudioData);
-            }
+            if (!TryExportFile(exportPath, item, converter.GetExtensionName(), out exportFullPath))
+                return false;
+            File.WriteAllBytes(exportFullPath, m_AudioData);
             return true;
         }
 
@@ -289,7 +292,30 @@ namespace AssetStudio.CLI
             if (!TryExportFile(exportPath, item, ".dat", out var exportFullPath))
                 return false;
             File.WriteAllBytes(exportFullPath, item.Asset.GetRawData());
+            if (Studio.RawResourceData)
+            {
+                WriteRawResourceData(item, exportFullPath);
+            }
+            // --raw_byte_array: a MonoBehaviour's leading byte[] as name.bytes; its .dat stays whole
+            if (Studio.RawByteArray && item.Asset is MonoBehaviour m_MonoBehaviour)
+            {
+                RawExport.WriteLeadingByteArray(m_MonoBehaviour, exportFullPath);
+            }
             return true;
+        }
+
+        // --raw_resource_data: the bytes a Texture2D, AudioClip or VideoClip keeps in a .resS or .resource file,
+        // next to its .dat. The .dat is written either way: a resource file that cannot be read is a warning.
+        private static void WriteRawResourceData(AssetItem item, string rawPath)
+        {
+            try
+            {
+                RawExport.WriteResourceData(item.Asset, rawPath);
+            }
+            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+            {
+                Logger.Warning($"{item.TypeString} \"{item.Text}\": its resource data was not written: {e.Message}");
+            }
         }
 
         // Reserves the output path (exports run in parallel): see ExportPaths. The name follows --filename_format;

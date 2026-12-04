@@ -37,6 +37,9 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
   - A Unity version that does not parse is read as stripped, so `--unity_version` applies.
   - Sprites' secondary texture names are read correctly.
 - Models whose MeshRenderer or SkinnedMeshRenderer the built-in reader cannot read are read from the file's type tree when it has one, so they export with their meshes, materials and bones instead of failing to load or coming out empty ([#4](https://github.com/Razviar/assetstudio/issues/4), [#11](https://github.com/Razviar/assetstudio/issues/11)). Those files no longer need "Parse" unticked for renderers.
+- An AudioClip that FMOD cannot convert to WAV (XMA on a PC, a damaged clip) is exported as its own data, such as `.fsb`, with a warning naming the clip. Before, nothing was written and nothing logged. A clip that fails no longer leaves FMOD open, which after a few failures stopped every later clip from converting. 8-bit clips, and clips FMOD decodes to floating point, are written as proper WAV files.
+- `--raw_resource_data` (CLI) and **Raw: add resource data** in **Options → Export options** (GUI): a raw export also writes the data a Texture2D, AudioClip or VideoClip keeps in a `.resS` or `.resource` file, next to its `.dat` as `name.resS` or `name.resource`. Off by default; the `.dat` files are the same either way.
+- `--raw_byte_array` (CLI) and **Raw: MonoBehaviour bytes** in **Options → Export options** (GUI): a raw export also writes a MonoBehaviour's first field, when it is a byte array (a script that keeps a table or a blob as `byte[]`), next to its `.dat` as `name.bytes`. With a type tree the field must be an array of bytes; without one (common in IL2CPP games) the four bytes after the name are taken as its length when an array that long fits, so a script that starts with something else can come out as a few bytes of its data. Off by default; the `.dat` files are the same either way.
 
 **2.6.2**
 
@@ -112,7 +115,7 @@ With the default export type (`Convert`):
 | Font | TTF or OTF |
 | VideoClip, MovieTexture, other types | raw data |
 
-`--export_type Dump` writes Unity's type-tree text, `JSON` writes the type tree as JSON, and `Raw` writes each object's bytes.
+`--export_type Dump` writes Unity's type-tree text, `JSON` writes the type tree as JSON, and `Raw` writes each object's bytes (with `--raw_resource_data`, also what it keeps in a `.resS` or `.resource` file; with `--raw_byte_array`, also a MonoBehaviour's leading byte array as `name.bytes`).
 
 ### Unity version support
 
@@ -243,6 +246,8 @@ Options:
   --allow_duplicates                                     Export assets that share a name as "name (n)" instead of skipping them (also the allowDuplicates setting in the config).
   --overwrite                                            Replace files an earlier export left in the output folder instead of skipping those assets. Assets of this run never replace one another.
   --drop_alpha                                           Write Texture2D and Sprite images without their alpha channel, every pixel opaque. For textures whose alpha is a mask for a shader rather than transparency: the image then shows the colour stored under it, as a Jpeg does.
+  --raw_resource_data                                    With --export_type Raw, also write the data a Texture2D, AudioClip or VideoClip keeps in a .resS or .resource file, next to its .dat as name.resS or name.resource.
+  --raw_byte_array                                       With --export_type Raw, also write a MonoBehaviour's first field, when it is a byte array, next to its .dat as name.bytes. A file without type trees does not say what that field is: the four bytes after the name are taken as the array's length.
   --max_export_tasks <count>                             How many assets are exported at once. 0 uses one per CPU core. [default: 0]
   --extract                                              Only unpack the input's bundles (and web, blk and block files) into the output folder, each into a <file>_unpacked folder of its inner files. Nothing is exported, and the filters do not apply.
   --version                                              Show version information

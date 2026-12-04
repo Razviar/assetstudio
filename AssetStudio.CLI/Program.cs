@@ -53,6 +53,8 @@ namespace AssetStudio.CLI
                 Studio.AllowDuplicates = o.AllowDuplicates || Settings.Default.allowDuplicates;
                 Studio.OverwriteExisting = o.Overwrite;
                 Studio.DropAlpha = o.DropAlpha;
+                Studio.RawResourceData = o.RawResourceData;
+                Studio.RawByteArray = o.RawByteArray;
                 Studio.FileNameFormat = o.FileNameFormat;
                 Studio.StripPrefix = o.StripPrefix;
                 Studio.MaxExportTasks = o.MaxExportTasks;
@@ -138,6 +140,14 @@ namespace AssetStudio.CLI
                 else if (!string.IsNullOrEmpty(o.StripPrefix))
                 {
                     Logger.Warning("--strip_prefix only changes the folders of --group_assets ByContainer: ignored");
+                }
+                if (o.RawResourceData && o.AssetExportType != ExportType.Raw)
+                {
+                    Logger.Warning("--raw_resource_data only changes --export_type Raw: ignored");
+                }
+                if (o.RawByteArray && o.AssetExportType != ExportType.Raw)
+                {
+                    Logger.Warning("--raw_byte_array only changes --export_type Raw: ignored");
                 }
 
                 var inputIsFolder = Directory.Exists(o.Input.FullName);
