@@ -71,6 +71,7 @@ namespace AssetStudio.GUI
             allowDuplicates = new CheckBox();
             overwriteExisting = new CheckBox();
             rawResourceData = new CheckBox();
+            rawByteArray = new CheckBox();
             fileNameFormatLabel = new Label();
             fileNameFormat = new ComboBox();
             maxExportTasksLabel = new Label();
@@ -711,6 +712,7 @@ namespace AssetStudio.GUI
             groupBox3.Controls.Add(allowDuplicates);
             groupBox3.Controls.Add(dropAlpha);
             groupBox3.Controls.Add(rawResourceData);
+            groupBox3.Controls.Add(rawByteArray);
             groupBox3.Location = new System.Drawing.Point(292, 259);
             groupBox3.Margin = new Padding(4);
             groupBox3.Name = "groupBox3";
@@ -767,6 +769,18 @@ namespace AssetStudio.GUI
             rawResourceData.Text = "Raw: add resource data";
             toolTip.SetToolTip(rawResourceData, "Export → Raw also writes the data a Texture2D, AudioClip or VideoClip keeps\r\nin a .resS or .resource file, next to its .dat as name.resS or name.resource.");
             rawResourceData.UseVisualStyleBackColor = true;
+            //
+            // rawByteArray
+            //
+            rawByteArray.AutoSize = true;
+            rawByteArray.Location = new System.Drawing.Point(204, 105);
+            rawByteArray.Margin = new Padding(4);
+            rawByteArray.Name = "rawByteArray";
+            rawByteArray.Size = new System.Drawing.Size(172, 19);
+            rawByteArray.TabIndex = 8;
+            rawByteArray.Text = "Raw: MonoBehaviour bytes";
+            toolTip.SetToolTip(rawByteArray, "Export → Raw also writes a MonoBehaviour's first field, when it is a byte array,\r\nnext to its .dat as name.bytes. A file without type trees does not say what\r\nthat field is: the four bytes after the name are taken as the array's length.");
+            rawByteArray.UseVisualStyleBackColor = true;
             //
             // fileNameFormatLabel
             //
@@ -924,6 +938,7 @@ namespace AssetStudio.GUI
         private CheckBox allowDuplicates;
         private CheckBox overwriteExisting;
         private CheckBox rawResourceData;
+        private CheckBox rawByteArray;
         private Label fileNameFormatLabel;
         private ComboBox fileNameFormat;
         private Label maxExportTasksLabel;

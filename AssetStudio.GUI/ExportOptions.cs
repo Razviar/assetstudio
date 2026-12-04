@@ -53,6 +53,7 @@ namespace AssetStudio.GUI
             allowDuplicates.Checked = Properties.Settings.Default.allowDuplicates;
             overwriteExisting.Checked = Properties.Settings.Default.overwriteExisting;
             rawResourceData.Checked = Properties.Settings.Default.rawResourceData;
+            rawByteArray.Checked = Properties.Settings.Default.rawByteArray;
             fileNameFormat.SelectedIndex = (int)Exporter.NameFormat;
             maxExportTasks.Value = Math.Clamp(Properties.Settings.Default.maxExportTasks, (int)maxExportTasks.Minimum, (int)maxExportTasks.Maximum);
             types = JsonConvert.DeserializeObject<Dictionary<ClassIDType, (bool, bool)>>(Properties.Settings.Default.types);
@@ -110,6 +111,7 @@ namespace AssetStudio.GUI
             Properties.Settings.Default.allowDuplicates = allowDuplicates.Checked;
             Properties.Settings.Default.overwriteExisting = overwriteExisting.Checked;
             Properties.Settings.Default.rawResourceData = rawResourceData.Checked;
+            Properties.Settings.Default.rawByteArray = rawByteArray.Checked;
             Properties.Settings.Default.fileNameFormat = fileNameFormat.SelectedIndex;
             Properties.Settings.Default.maxExportTasks = (int)maxExportTasks.Value;
             Properties.Settings.Default.types = JsonConvert.SerializeObject(types);

@@ -12,6 +12,7 @@ namespace AssetStudio.Tests
         public const int AudioClipClass = 83;
         public const int Texture2DClass = 28;
         public const int VideoClipClass = 329;
+        public const int MonoBehaviourClass = 114;
 
         private static void AlignedString(BinaryWriter w, string s)
         {
@@ -138,6 +139,37 @@ namespace AssetStudio.Tests
             w.Write(false);        // m_HasSplitAlpha
             w.Write(false);        // m_sRGB
             Align(w);
+            w.Flush();
+            return ms.ToArray();
+        }
+
+        // A MonoBehaviour named name whose script's fields are the bytes fields, as the script wrote them
+        public static byte[] MonoBehaviour(string name, byte[] fields)
+        {
+            var ms = new MemoryStream();
+            var w = new BinaryWriter(ms);
+            w.Write(0);            // m_GameObject: m_FileID
+            w.Write(0L);           //   m_PathID
+            w.Write((byte)1);      // m_Enabled, then align
+            Align(w);
+            w.Write(0);            // m_Script: m_FileID
+            w.Write(0L);           //   m_PathID
+            AlignedString(w, name);
+            w.Write(fields);
+            Align(w);
+            w.Flush();
+            return ms.ToArray();
+        }
+
+        // Script fields: a byte[] (int length, the bytes, align) followed by an int
+        public static byte[] ByteArrayFields(byte[] array, int after)
+        {
+            var ms = new MemoryStream();
+            var w = new BinaryWriter(ms);
+            w.Write(array.Length);
+            w.Write(array);
+            Align(w);
+            w.Write(after);
             w.Flush();
             return ms.ToArray();
         }

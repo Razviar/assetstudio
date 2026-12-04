@@ -1,12 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace AssetStudio
 {
     /// <summary>
     /// What a raw export (--export_type Raw, Export → Raw) can write next to an object's .dat, each behind an
-    /// option that is off by default. Those files are named after the .dat with another extension: every raw file
-    /// ends in .dat, so they never take another asset's name.
+    /// option that is off by default: the data an object keeps in a resource file, and a MonoBehaviour's leading
+    /// byte array. Those files are named after the .dat with another extension: every raw file ends in .dat, so
+    /// they never take another asset's name.
     /// </summary>
     public static class RawExport
     {
@@ -69,5 +71,67 @@ namespace AssetStudio
             data.WriteData(path);
             return path;
         }
+
+        /// <summary>
+        /// The bytes of a MonoBehaviour's first field when that field is a byte array (a script that starts with
+        /// byte[] data, as some games keep their tables), or null. With a type tree, the field must be an array of
+        /// bytes. Without one (common in IL2CPP games) nothing says what the field is: the four bytes after m_Name
+        /// are taken as the array's length when an array that long fits in the object, so a script whose first
+        /// field is something else can come out as a few bytes of its data.
+        /// </summary>
+        public static byte[] LeadingByteArray(MonoBehaviour m_MonoBehaviour)
+        {
+            var nodes = m_MonoBehaviour.serializedType?.m_Type?.m_Nodes;
+            if (nodes != null && nodes.Count > 0 && !FirstFieldIsByteArray(nodes))
+                return null;
+
+            var left = m_MonoBehaviour.byteSize - m_MonoBehaviour.FieldsOffset - 4;
+            if (left < 0)
+                return null;
+            var reader = m_MonoBehaviour.reader;
+            lock (reader.BaseStream)
+            {
+                reader.Position = reader.byteStart + m_MonoBehaviour.FieldsOffset;
+                var length = reader.ReadInt32();
+                if (length <= 0 || length > left)
+                    return null;
+                return reader.ReadBytes(length);
+            }
+        }
+
+        /// <summary>
+        /// Writes the MonoBehaviour's leading byte array (see LeadingByteArray) next to its raw file rawPath, as
+        /// name.bytes, and returns that path; null when its first field is not one.
+        /// </summary>
+        public static string WriteLeadingByteArray(MonoBehaviour m_MonoBehaviour, string rawPath)
+        {
+            var bytes = LeadingByteArray(m_MonoBehaviour);
+            if (bytes == null)
+                return null;
+            var path = CompanionPath(rawPath, ".bytes");
+            File.WriteAllBytes(path, bytes);
+            return path;
+        }
+
+        // The first field after m_Name: a byte[] or vector of bytes (the field, Array, int size, UInt8 data), or
+        // TypelessData (the field, int size, UInt8 data)
+        private static bool FirstFieldIsByteArray(List<TypeTreeNode> nodes)
+        {
+            var name = nodes.FindIndex(x => x.m_Level == 1 && x.m_Name == "m_Name");
+            if (name < 0)
+                return false;
+            var field = nodes.FindIndex(name + 1, x => x.m_Level == 1);
+            if (field < 0)
+                return false;
+            var level = nodes[field].m_Level;
+            if (nodes[field].m_Type == "TypelessData")
+                return field + 2 < nodes.Count && IsByte(nodes[field + 2], level + 1);
+            return field + 3 < nodes.Count
+                && nodes[field + 1].m_Type == "Array" && nodes[field + 1].m_Level == level + 1
+                && IsByte(nodes[field + 3], level + 2)
+                && (field + 4 == nodes.Count || nodes[field + 4].m_Level <= level);
+        }
+
+        private static bool IsByte(TypeTreeNode node, int level) => node.m_Level == level && (node.m_Type == "UInt8" || node.m_Type == "SInt8");
     }
 }

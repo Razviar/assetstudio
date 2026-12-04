@@ -54,6 +54,7 @@ namespace AssetStudio.CLI
                 Studio.OverwriteExisting = o.Overwrite;
                 Studio.DropAlpha = o.DropAlpha;
                 Studio.RawResourceData = o.RawResourceData;
+                Studio.RawByteArray = o.RawByteArray;
                 Studio.FileNameFormat = o.FileNameFormat;
                 Studio.StripPrefix = o.StripPrefix;
                 Studio.MaxExportTasks = o.MaxExportTasks;
@@ -143,6 +144,10 @@ namespace AssetStudio.CLI
                 if (o.RawResourceData && o.AssetExportType != ExportType.Raw)
                 {
                     Logger.Warning("--raw_resource_data only changes --export_type Raw: ignored");
+                }
+                if (o.RawByteArray && o.AssetExportType != ExportType.Raw)
+                {
+                    Logger.Warning("--raw_byte_array only changes --export_type Raw: ignored");
                 }
 
                 var inputIsFolder = Directory.Exists(o.Input.FullName);

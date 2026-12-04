@@ -296,6 +296,12 @@ namespace AssetStudio.GUI
             {
                 WriteRawResourceData(item, exportFullPath);
             }
+            // The rawByteArray setting ("Raw: MonoBehaviour bytes"): a MonoBehaviour's leading byte[] as name.bytes;
+            // its .dat stays whole
+            if (Properties.Settings.Default.rawByteArray && item.Asset is MonoBehaviour m_MonoBehaviour)
+            {
+                RawExport.WriteLeadingByteArray(m_MonoBehaviour, exportFullPath);
+            }
             return true;
         }
 
