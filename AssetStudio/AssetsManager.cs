@@ -1246,31 +1246,45 @@ namespace AssetStudio
                     }
                     else if (obj is SpriteAtlas m_SpriteAtlas)
                     {
-                        if (m_SpriteAtlas.m_RenderDataMap.Count > 0)
-                        {
-                            Logger.Verbose($"SpriteAtlas with {m_SpriteAtlas.m_PathID} in file {m_SpriteAtlas.assetsFile.fileName} has {m_SpriteAtlas.m_PackedSprites.Count} packed sprites, Attempting to fetch them...");
-                            foreach (var m_PackedSprite in m_SpriteAtlas.m_PackedSprites)
-                            {
-                                if (m_PackedSprite.TryGet(out var m_Sprite))
-                                {
-                                    if (m_Sprite.m_SpriteAtlas.IsNull)
-                                    {
-                                        Logger.Verbose($"Fetched Sprite with {m_Sprite.m_PathID} in file {m_Sprite.assetsFile.fileName}, assigning to parent SpriteAtlas...");
-                                        m_Sprite.m_SpriteAtlas.Set(m_SpriteAtlas);
-                                    }
-                                    else
-                                    {
-                                        m_Sprite.m_SpriteAtlas.TryGet(out var m_SpriteAtlaOld);
-                                        if (m_SpriteAtlaOld.m_IsVariant)
-                                        {
-                                            Logger.Verbose($"Fetched Sprite with {m_Sprite.m_PathID} in file {m_Sprite.assetsFile.fileName} has a variant of the origianl SpriteAtlas, disposing of the variant and assinging to the parent SpriteAtlas...");
-                                            m_Sprite.m_SpriteAtlas.Set(m_SpriteAtlas);
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        LinkPackedSprites(m_SpriteAtlas);
                     }
+                }
+            }
+        }
+
+        // Points each sprite the atlas packs at the atlas, when the sprite names none, a variant, or an atlas that is
+        // not loaded. A missing atlas used to throw here and end the whole load (ported from AssetStudioMod 45bf925 and
+        // d52f192): the atlas that packs the sprite holds its render data, so it is the one to use.
+        internal static void LinkPackedSprites(SpriteAtlas m_SpriteAtlas)
+        {
+            if (m_SpriteAtlas.m_RenderDataMap.Count == 0)
+            {
+                return;
+            }
+            Logger.Verbose($"SpriteAtlas with {m_SpriteAtlas.m_PathID} in file {m_SpriteAtlas.assetsFile.fileName} has {m_SpriteAtlas.m_PackedSprites.Count} packed sprites, Attempting to fetch them...");
+            foreach (var m_PackedSprite in m_SpriteAtlas.m_PackedSprites)
+            {
+                if (!m_PackedSprite.TryGet(out var m_Sprite))
+                {
+                    continue;
+                }
+                if (m_Sprite.m_SpriteAtlas.IsNull)
+                {
+                    Logger.Verbose($"Fetched Sprite with {m_Sprite.m_PathID} in file {m_Sprite.assetsFile.fileName}, assigning to parent SpriteAtlas...");
+                    m_Sprite.m_SpriteAtlas.Set(m_SpriteAtlas);
+                }
+                else if (m_Sprite.m_SpriteAtlas.TryGet(out var m_SpriteAtlasOld))
+                {
+                    if (m_SpriteAtlasOld.m_IsVariant)
+                    {
+                        Logger.Verbose($"Fetched Sprite with {m_Sprite.m_PathID} in file {m_Sprite.assetsFile.fileName} has a variant of the original SpriteAtlas, assigning it to the parent SpriteAtlas instead...");
+                        m_Sprite.m_SpriteAtlas.Set(m_SpriteAtlas);
+                    }
+                }
+                else
+                {
+                    Logger.Debug($"Sprite \"{m_Sprite.m_Name}\": its SpriteAtlas (PathID {m_Sprite.m_SpriteAtlas.m_PathID}) is not loaded, using the atlas that packs it (PathID {m_SpriteAtlas.m_PathID})");
+                    m_Sprite.m_SpriteAtlas.Set(m_SpriteAtlas);
                 }
             }
         }
