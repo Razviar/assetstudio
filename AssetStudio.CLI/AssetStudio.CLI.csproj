@@ -13,6 +13,9 @@
     <PackageReference Include="System.Configuration.ConfigurationManager" Version="8.0.1" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="AssetStudio.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\AssetStudio.Utility\AssetStudio.Utility.csproj" />
     <ProjectReference Include="..\AssetStudio\AssetStudio.csproj" />
   </ItemGroup>

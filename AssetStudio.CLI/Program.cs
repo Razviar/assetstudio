@@ -53,6 +53,9 @@ namespace AssetStudio.CLI
                 Studio.AllowDuplicates = o.AllowDuplicates || Settings.Default.allowDuplicates;
                 Studio.OverwriteExisting = o.Overwrite;
                 Studio.DropAlpha = o.DropAlpha;
+                Studio.FileNameFormat = o.FileNameFormat;
+                Studio.StripPrefix = o.StripPrefix;
+                Studio.MaxExportTasks = o.MaxExportTasks;
                 ExportPaths.Reset();
                 Logger.Default = new ConsoleLogger();
                 Logger.Flags = o.LoggerFlags.Aggregate(LoggerEvent.None, (e, x) => e | x);
@@ -132,6 +135,10 @@ namespace AssetStudio.CLI
                 {
                     TypeFlags.SetType(ClassIDType.AssetBundle, true, false);
                 }
+                else if (!string.IsNullOrEmpty(o.StripPrefix))
+                {
+                    Logger.Warning("--strip_prefix only changes the folders of --group_assets ByContainer: ignored");
+                }
 
                 var inputIsFolder = Directory.Exists(o.Input.FullName);
                 if (!inputIsFolder && !o.Input.Exists)
@@ -144,6 +151,11 @@ namespace AssetStudio.CLI
                 assetsManager.Game = game;
                 assetsManager.SpecifyUnityVersion = o.UnityVersion;
                 o.Output.Create();
+
+                if (o.Extract)
+                {
+                    return Extract(o, inputIsFolder);
+                }
 
                 if (o.Key != default)
                 {
@@ -205,13 +217,23 @@ namespace AssetStudio.CLI
                     ImportHelper.MergeSplitAssets(path);
                     var toReadFile = ImportHelper.ProcessingSplitFiles(files.ToList());
 
+                    var filter = new AssetFilter
+                    {
+                        Types = classTypeFilter,
+                        Names = o.NameFilter ?? Array.Empty<System.Text.RegularExpressions.Regex>(),
+                        Containers = o.ContainerFilter ?? Array.Empty<System.Text.RegularExpressions.Regex>(),
+                        ExcludeNames = o.ExcludeNameFilter ?? Array.Empty<System.Text.RegularExpressions.Regex>(),
+                        ExcludeContainers = o.ExcludeContainerFilter ?? Array.Empty<System.Text.RegularExpressions.Regex>(),
+                        PathIDs = new HashSet<long>(o.PathIDFilter ?? Array.Empty<long>()),
+                    };
+
                     var fileList = new List<string>(toReadFile);
                     foreach (var file in fileList)
                     {
                         assetsManager.LoadFiles(file);
                         if (assetsManager.assetsFileList.Count > 0)
                         {
-                            BuildAssetData(classTypeFilter, o.NameFilter, o.ContainerFilter, ref i);
+                            BuildAssetData(filter, ref i);
                             ExportAssets(o.Output.FullName, exportableAssets, o.GroupAssetsType, o.AssetExportType, o.ImageFormat);
                         }
                         exportableAssets.Clear();
@@ -224,6 +246,28 @@ namespace AssetStudio.CLI
                 Console.WriteLine(e);
                 return 1;
             }
+            return 0;
+        }
+
+        // --extract: unpack bundles (and web, blk and block files) to the output folder, as the GUI's
+        // "Extract file" and "Extract folder" do; nothing is loaded as assets
+        private static int Extract(Options o, bool inputIsFolder)
+        {
+            int extractedCount;
+            if (inputIsFolder)
+            {
+                if (Directory.GetFiles(o.Input.FullName, "*.*", SearchOption.AllDirectories).Length == 0)
+                {
+                    Logger.Error($"No files to load in \"{o.Input.FullName}\"");
+                    return 1;
+                }
+                extractedCount = ExtractFolder(o.Input.FullName, o.Output.FullName);
+            }
+            else
+            {
+                extractedCount = ExtractFile(o.Input.FullName, o.Output.FullName);
+            }
+            Logger.Info(extractedCount == 0 ? "Nothing extracted." : $"Extracted {extractedCount} file{(extractedCount == 1 ? "" : "s")} to \"{o.Output.FullName}\".");
             return 0;
         }
     }
