@@ -70,6 +70,10 @@ namespace AssetStudio.GUI
             dropAlpha = new CheckBox();
             allowDuplicates = new CheckBox();
             overwriteExisting = new CheckBox();
+            fileNameFormatLabel = new Label();
+            fileNameFormat = new ComboBox();
+            maxExportTasksLabel = new Label();
+            maxExportTasks = new NumericUpDown();
             exportMaterials = new CheckBox();
             exportBlendShape = new CheckBox();
             exportAnimations = new CheckBox();
@@ -94,6 +98,7 @@ namespace AssetStudio.GUI
             panel1.SuspendLayout();
             groupBox2.SuspendLayout();
             groupBox3.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)maxExportTasks).BeginInit();
             ((System.ComponentModel.ISupportInitialize)scaleFactor).BeginInit();
             ((System.ComponentModel.ISupportInitialize)boneSize).BeginInit();
             ((System.ComponentModel.ISupportInitialize)filterPrecision).BeginInit();
@@ -697,6 +702,10 @@ namespace AssetStudio.GUI
             //
             // groupBox3
             //
+            groupBox3.Controls.Add(maxExportTasks);
+            groupBox3.Controls.Add(maxExportTasksLabel);
+            groupBox3.Controls.Add(fileNameFormat);
+            groupBox3.Controls.Add(fileNameFormatLabel);
             groupBox3.Controls.Add(overwriteExisting);
             groupBox3.Controls.Add(allowDuplicates);
             groupBox3.Controls.Add(dropAlpha);
@@ -744,6 +753,49 @@ namespace AssetStudio.GUI
             overwriteExisting.Text = "Overwrite existing files";
             toolTip.SetToolTip(overwriteExisting, "Replaces files an earlier export left in the output folder.\r\nAssets of the same export never replace one another.");
             overwriteExisting.UseVisualStyleBackColor = true;
+            //
+            // fileNameFormatLabel
+            //
+            fileNameFormatLabel.AutoSize = true;
+            fileNameFormatLabel.Location = new System.Drawing.Point(204, 26);
+            fileNameFormatLabel.Margin = new Padding(4, 0, 4, 0);
+            fileNameFormatLabel.Name = "fileNameFormatLabel";
+            fileNameFormatLabel.Size = new System.Drawing.Size(62, 15);
+            fileNameFormatLabel.TabIndex = 3;
+            fileNameFormatLabel.Text = "File names";
+            //
+            // fileNameFormat
+            //
+            fileNameFormat.DropDownStyle = ComboBoxStyle.DropDownList;
+            fileNameFormat.FormattingEnabled = true;
+            fileNameFormat.Items.AddRange(new object[] { "Name", "Name @PathID", "PathID" });
+            fileNameFormat.Location = new System.Drawing.Point(268, 22);
+            fileNameFormat.Margin = new Padding(4);
+            fileNameFormat.Name = "fileNameFormat";
+            fileNameFormat.Size = new System.Drawing.Size(104, 23);
+            fileNameFormat.TabIndex = 4;
+            toolTip.SetToolTip(fileNameFormat, "Names exported files after the asset's name, its name and PathID (name @123),\r\nor its PathID alone. With a PathID, assets that share a name each get their own file.");
+            //
+            // maxExportTasksLabel
+            //
+            maxExportTasksLabel.AutoSize = true;
+            maxExportTasksLabel.Location = new System.Drawing.Point(204, 53);
+            maxExportTasksLabel.Margin = new Padding(4, 0, 4, 0);
+            maxExportTasksLabel.Name = "maxExportTasksLabel";
+            maxExportTasksLabel.Size = new System.Drawing.Size(70, 15);
+            maxExportTasksLabel.TabIndex = 5;
+            maxExportTasksLabel.Text = "Export tasks";
+            //
+            // maxExportTasks
+            //
+            maxExportTasks.Location = new System.Drawing.Point(312, 49);
+            maxExportTasks.Margin = new Padding(4);
+            maxExportTasks.Maximum = new decimal(new int[] { 256, 0, 0, 0 });
+            maxExportTasks.Name = "maxExportTasks";
+            maxExportTasks.Size = new System.Drawing.Size(60, 23);
+            maxExportTasks.TabIndex = 6;
+            maxExportTasks.TextAlign = HorizontalAlignment.Center;
+            toolTip.SetToolTip(maxExportTasks, "How many assets are exported at once.\r\n0: one per CPU core.");
             // 
             // toolTip
             // 
@@ -793,6 +845,7 @@ namespace AssetStudio.GUI
             groupBox2.PerformLayout();
             groupBox3.ResumeLayout(false);
             groupBox3.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)maxExportTasks).EndInit();
             ((System.ComponentModel.ISupportInitialize)scaleFactor).EndInit();
             ((System.ComponentModel.ISupportInitialize)boneSize).EndInit();
             ((System.ComponentModel.ISupportInitialize)filterPrecision).EndInit();
@@ -856,5 +909,9 @@ namespace AssetStudio.GUI
         private CheckBox dropAlpha;
         private CheckBox allowDuplicates;
         private CheckBox overwriteExisting;
+        private Label fileNameFormatLabel;
+        private ComboBox fileNameFormat;
+        private Label maxExportTasksLabel;
+        private NumericUpDown maxExportTasks;
     }
 }
