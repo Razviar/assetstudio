@@ -16,6 +16,10 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 - `--filename_format Name|Name_PathID|PathID` (CLI) and **File names** in **Options → Export options** (GUI) name files `name @PathID`, or by PathID alone.
 - CLI: `--strip_prefix` takes a start off container folders with `--group_assets ByContainer`. `--extract` only unpacks bundles. `--max_export_tasks` (GUI: **Export tasks**) sets how many assets export at once.
 - Grouping by container: a `:` in a container no longer stops the export, and `..` or a rooted container no longer writes outside the output folder. A name too long for Windows is shortened the same way on every run, and a TextAsset with no extension anywhere is written as `.txt`.
+- Model export no longer fails on one bad AnimationClip: that clip is left out with a warning. Clips are not converted at all when **Export animations** is off.
+- Meshes with line or point submeshes, or no index buffer, load and export without those faces instead of failing to load.
+- Skinned meshes that leave out the weight channel (one bone per vertex) export bound to their bones, and FBX export no longer fails when a bone has no node in the model.
+- Compressed meshes that keep 32-bit indices as raw bytes no longer come out with garbled triangles.
 
 **2.6.2**
 
