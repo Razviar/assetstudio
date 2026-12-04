@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Buffers.Binary;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -82,7 +83,7 @@ namespace AssetStudio
                     value = reader.ReadByte();
                     break;
                 case "char":
-                    value = BitConverter.ToChar(reader.ReadBytes(2), 0);
+                    value = ReadChar(reader, m_Node);
                     break;
                 case "short":
                 case "SInt16":
@@ -119,7 +120,7 @@ namespace AssetStudio
                 case "bool":
                     value = reader.ReadBoolean();
                     break;
-                case "string":
+                case "string" when !IsClassNamedString(m_Nodes, i):
                     append = false;
                     var str = reader.ReadAlignedString();
                     sb.AppendFormat("{0}{1} {2} = \"{3}\"\r\n", (new string('\t', level)), varTypeStr, varNameStr, str);
@@ -182,6 +183,19 @@ namespace AssetStudio
                             sb.AppendFormat("{0}{1} {2} = {3}\r\n", (new string('\t', level + 1)), "int", "size", size);
                             var vector = GetNodes(m_Nodes, i);
                             i += vector.Count - 1;
+                            if (TryReadPrimitiveArray(vector, reader, size, out var values, out var elementType))
+                            {
+                                // The lines each element's own read would write
+                                var element = vector[3];
+                                var indexTabs = new string('\t', level + 2);
+                                var elementTabs = new string('\t', element.m_Level + indent);
+                                for (int j = 0; j < values.Length; j++)
+                                {
+                                    sb.AppendFormat("{0}[{1}]\r\n", indexTabs, j);
+                                    sb.AppendFormat("{0}{1} {2} = {3}\r\n", elementTabs, elementType, element.m_Name, values[j]);
+                                }
+                                break;
+                            }
                             for (int j = 0; j < size; j++)
                             {
                                 sb.AppendFormat("{0}[{1}]\r\n", (new string('\t', level + 2)), j);
@@ -350,7 +364,7 @@ namespace AssetStudio
                     value = reader.ReadByte();
                     break;
                 case "char":
-                    value = BitConverter.ToChar(reader.ReadBytes(2), 0);
+                    value = ReadChar(reader, m_Node);
                     break;
                 case "short":
                 case "SInt16":
@@ -387,7 +401,7 @@ namespace AssetStudio
                 case "bool":
                     value = reader.ReadBoolean();
                     break;
-                case "string":
+                case "string" when !IsClassNamedString(m_Nodes, i):
                     value = reader.ReadAlignedString();
                     var toSkip = GetNodes(m_Nodes, i);
                     i += toSkip.Count - 1;
@@ -434,6 +448,11 @@ namespace AssetStudio
                             var vector = GetNodes(m_Nodes, i);
                             i += vector.Count - 1;
                             var size = reader.ReadInt32();
+                            if (TryReadPrimitiveArray(vector, reader, size, out var values, out _))
+                            {
+                                value = new List<object>(values);
+                                break;
+                            }
                             var list = new List<object>();
                             for (int j = 0; j < size; j++)
                             {
@@ -577,6 +596,137 @@ namespace AssetStudio
             }
             ctx = ctx.EnterRegistry();
             return false;
+        }
+
+        // Unity's char is one byte, and its node says so: reading two ran a Font's m_FontData (a vector of char) past
+        // the end of the object, in Dump and JSON alike. A node without a size, as in the trees MonoBehaviourConverter
+        // builds from a script's System.Char fields, is read as two bytes, as before.
+        private static char ReadChar(EndianBinaryReader reader, TypeTreeNode node) =>
+            node.m_ByteSize == 1 ? (char)reader.ReadByte() : BitConverter.ToChar(reader.ReadBytes(2), 0);
+
+        // A node typed "string" is a string when its first child is the Array of its chars. One whose first child is
+        // a field is a class of that name, read as one (ported from AssetStudioMod f002952, after AssetsTools.NET):
+        // read as a string, its fields were taken for a length and chars. Except a class whose one field is a string:
+        // Unity 6 writes PropertyName that way (ExposedReference's exposedName, PlayableDirector's keys: "string" over
+        // "string id"). Its bytes are those of the string inside, so it still reads as that string, and the JSON and
+        // Dump of such objects stay as they were.
+        private static bool IsClassNamedString(List<TypeTreeNode> m_Nodes, int i)
+        {
+            if (i + 1 >= m_Nodes.Count || m_Nodes[i + 1].m_Level <= m_Nodes[i].m_Level || m_Nodes[i + 1].m_Type == "Array")
+                return false;
+            var @class = GetNodes(m_Nodes, i);
+            var firstMember = GetNodes(@class, 1);
+            var onlyMemberIsString = firstMember[0].m_Type == "string" && firstMember.Count == @class.Count - 1;
+            return !onlyMemberIsString;
+        }
+
+        // A Font's file bytes: shown as numbers, not as characters (ported from AssetStudioMod 5719a6b)
+        private static bool IsFontData(string name) => string.Equals(name, "m_FontData", StringComparison.OrdinalIgnoreCase);
+
+        private static int PrimitiveSize(string type) => type switch
+        {
+            "SInt8" or "UInt8" or "bool" => 1,
+            "short" or "SInt16" or "UInt16" or "unsigned short" => 2,
+            "int" or "SInt32" or "UInt32" or "unsigned int" or "Type*" or "float" => 4,
+            "long long" or "SInt64" or "UInt64" or "unsigned long long" or "FileSize" or "double" => 8,
+            _ => 0,
+        };
+
+        // What is left of the object (or of the stream, for a plain reader)
+        private static long BytesLeft(EndianBinaryReader reader) =>
+            reader is ObjectReader objectReader
+                ? objectReader.byteStart + objectReader.byteSize - objectReader.Position
+                : reader.Remaining;
+
+        // A vector of a primitive type (vector, Array, size, data) read in one go instead of element by element, which
+        // is slow for large arrays (ported from AssetStudioMod 1a0217b). The values are those the element reads give,
+        // boxed as the same types, so the JSON and Dump text are what they were. An array that does not fit in what is
+        // left of the object is left to the element reads, which fail where they always did.
+        private static bool TryReadPrimitiveArray(List<TypeTreeNode> vector, EndianBinaryReader reader, int size, out object[] values, out string elementType)
+        {
+            values = null;
+            elementType = null;
+            if (size <= 0 || vector.Count != 4)
+                return false;
+            var element = vector[3];
+            if ((element.m_MetaFlag & 0x4000) != 0)
+                return false;
+            var type = element.m_Type;
+            if (type == "char" && element.m_ByteSize == 1 && IsFontData(vector[0].m_Name))
+                type = "UInt8";
+            var typeSize = PrimitiveSize(type);
+            if (typeSize == 0)
+                return false;
+            var byteCount = (long)size * typeSize;
+            if (byteCount > int.MaxValue || byteCount > BytesLeft(reader))
+                return false;
+
+            var bytes = reader.ReadBytes((int)byteCount);
+            if (bytes.Length != byteCount)
+                throw new EndOfStreamException("Unable to read beyond the end of the stream.");
+            var big = reader.Endian == EndianType.BigEndian;
+            var span = new ReadOnlySpan<byte>(bytes);
+            values = new object[size];
+            // Each value is boxed as the type its element read returns (sbyte, byte, bool, short...)
+            switch (type)
+            {
+                case "SInt8":
+                    for (int j = 0; j < size; j++)
+                        values[j] = (sbyte)span[j];
+                    break;
+                case "UInt8":
+                    for (int j = 0; j < size; j++)
+                        values[j] = span[j];
+                    break;
+                case "bool":
+                    for (int j = 0; j < size; j++)
+                        values[j] = span[j] != 0;
+                    break;
+                case "short":
+                case "SInt16":
+                    for (int j = 0; j < size; j++)
+                        values[j] = big ? BinaryPrimitives.ReadInt16BigEndian(span.Slice(j * 2)) : BinaryPrimitives.ReadInt16LittleEndian(span.Slice(j * 2));
+                    break;
+                case "UInt16":
+                case "unsigned short":
+                    for (int j = 0; j < size; j++)
+                        values[j] = big ? BinaryPrimitives.ReadUInt16BigEndian(span.Slice(j * 2)) : BinaryPrimitives.ReadUInt16LittleEndian(span.Slice(j * 2));
+                    break;
+                case "int":
+                case "SInt32":
+                    for (int j = 0; j < size; j++)
+                        values[j] = big ? BinaryPrimitives.ReadInt32BigEndian(span.Slice(j * 4)) : BinaryPrimitives.ReadInt32LittleEndian(span.Slice(j * 4));
+                    break;
+                case "UInt32":
+                case "unsigned int":
+                case "Type*":
+                    for (int j = 0; j < size; j++)
+                        values[j] = big ? BinaryPrimitives.ReadUInt32BigEndian(span.Slice(j * 4)) : BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(j * 4));
+                    break;
+                case "float":
+                    for (int j = 0; j < size; j++)
+                        values[j] = big ? BinaryPrimitives.ReadSingleBigEndian(span.Slice(j * 4)) : BinaryPrimitives.ReadSingleLittleEndian(span.Slice(j * 4));
+                    break;
+                case "long long":
+                case "SInt64":
+                    for (int j = 0; j < size; j++)
+                        values[j] = big ? BinaryPrimitives.ReadInt64BigEndian(span.Slice(j * 8)) : BinaryPrimitives.ReadInt64LittleEndian(span.Slice(j * 8));
+                    break;
+                case "UInt64":
+                case "unsigned long long":
+                case "FileSize":
+                    for (int j = 0; j < size; j++)
+                        values[j] = big ? BinaryPrimitives.ReadUInt64BigEndian(span.Slice(j * 8)) : BinaryPrimitives.ReadUInt64LittleEndian(span.Slice(j * 8));
+                    break;
+                case "double":
+                    for (int j = 0; j < size; j++)
+                        values[j] = big ? BinaryPrimitives.ReadDoubleBigEndian(span.Slice(j * 8)) : BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(j * 8));
+                    break;
+                default:
+                    throw new InvalidOperationException($"{type} is not a primitive type");
+            }
+            elementType = type;
+            return true;
         }
 
         private static List<TypeTreeNode> GetNodes(List<TypeTreeNode> m_Nodes, int index)
