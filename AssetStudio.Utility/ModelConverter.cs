@@ -334,8 +334,15 @@ namespace AssetStudio
                 iSubmesh.BaseVertex = (int)mesh.m_SubMeshes[i].firstVertex;
 
                 //Face
-                iSubmesh.FaceList = new List<ImportedFace>(numFaces);
                 var end = firstFace + numFaces;
+                var facesRead = mesh.m_Indices.Count / 3;
+                if (end > facesRead)
+                {
+                    //The mesh has fewer triangles than its submeshes count (faces it could not read): keep what is there
+                    Logger.Warning($"Mesh \"{mesh.m_Name}\": submesh {i} should have {numFaces} faces, {Math.Max(facesRead - firstFace, 0)} were read");
+                    end = Math.Max(facesRead, firstFace);
+                }
+                iSubmesh.FaceList = new List<ImportedFace>(end - firstFace);
                 for (int f = firstFace; f < end; f++)
                 {
                     var face = new ImportedFace();
@@ -345,7 +352,7 @@ namespace AssetStudio
                     face.VertexIndices[2] = (int)(mesh.m_Indices[f * 3] - submesh.firstVertex);
                     iSubmesh.FaceList.Add(face);
                 }
-                firstFace = end;
+                firstFace += numFaces;
 
                 iMesh.SubmeshList.Add(iSubmesh);
             }

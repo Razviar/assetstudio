@@ -211,5 +211,56 @@ namespace AssetStudio.Tests
                 Assert.Equal(new[] { 1, 2, 0, 0 }, skin.boneIndex);
             }
         }
+
+        // --- Submeshes without faces ---
+
+        [Theory]
+        [InlineData(GfxPrimitiveType.Lines)]
+        [InlineData(GfxPrimitiveType.LineStrip)]
+        [InlineData(GfxPrimitiveType.Points)]
+        public void LinesOrPointsSubmesh_IsLeftEmpty_AndTheTrianglesStay(GfxPrimitiveType topology)
+        {
+            // This used to throw "Submesh topology is lines or points", and the whole Mesh failed to load
+            using var log = new LogCapture();
+            var mesh = Read(new Spec
+            {
+                SubMeshes = { (0, 3, GfxPrimitiveType.Triangles), (6, 2, topology) },
+                Indices = new uint[] { 0, 1, 2, 1, 2 },
+            });
+
+            Assert.Equal(new uint[] { 0, 1, 2 }, mesh.m_Indices);
+            Assert.Equal(3u, mesh.m_SubMeshes[0].indexCount);
+            Assert.Equal(0u, mesh.m_SubMeshes[1].indexCount);
+            Assert.Contains(log.Of(LoggerEvent.Warning), x => x.Contains("\"test\"") && x.Contains("submesh 1") && x.Contains(topology.ToString()));
+        }
+
+        [Fact]
+        public void NoIndexBuffer_WhileSubmeshesCountIndices_ReadsWithoutFaces()
+        {
+            // An empty index buffer used to throw IndexOutOfRange in GetTriangles
+            using var log = new LogCapture();
+            var mesh = Read(new Spec
+            {
+                SubMeshes = { (0, 3, GfxPrimitiveType.Triangles), (6, 3, GfxPrimitiveType.Triangles) },
+            });
+
+            Assert.Empty(mesh.m_Indices);
+            Assert.All(mesh.m_SubMeshes, x => Assert.Equal(0u, x.indexCount));
+            Assert.Equal(3, mesh.m_VertexCount);
+            Assert.Contains(log.Of(LoggerEvent.Warning), x => x.Contains("\"test\"") && x.Contains("no index buffer"));
+        }
+
+        [Fact]
+        public void NoIndexBuffer_AndNoIndicesCounted_IsQuiet()
+        {
+            using var log = new LogCapture();
+            var mesh = Read(new Spec
+            {
+                SubMeshes = { (0, 0, GfxPrimitiveType.Triangles) },
+            });
+
+            Assert.Empty(mesh.m_Indices);
+            Assert.Empty(log.Of(LoggerEvent.Warning));
+        }
     }
 }

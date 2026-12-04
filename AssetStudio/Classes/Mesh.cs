@@ -798,6 +798,19 @@ namespace AssetStudio
                 DecompressCompressedMesh();
             }
 
+            if (m_IndexBuffer == null || m_IndexBuffer.Length == 0)
+            {
+                if (m_SubMeshes.Any(x => x.indexCount > 0))
+                {
+                    Logger.Warning($"Mesh \"{m_Name}\" (PathID {m_PathID}) has no index buffer: it is read without faces");
+                    foreach (var m_SubMesh in m_SubMeshes)
+                    {
+                        m_SubMesh.indexCount = 0;
+                    }
+                }
+                return;
+            }
+
             GetTriangles();
         }
 
@@ -1227,7 +1240,9 @@ namespace AssetStudio
                 }
                 else
                 {
-                    throw new NotSupportedException("Failed getting triangles. Submesh topology is lines or points.");
+                    //Lines or points have no faces: leave this submesh empty and keep the others
+                    Logger.Warning($"Mesh \"{m_Name}\" (PathID {m_PathID}): submesh {m_SubMeshes.IndexOf(m_SubMesh)} is drawn as {topology}, which has no faces; it is left empty");
+                    m_SubMesh.indexCount = 0;
                 }
             }
         }
