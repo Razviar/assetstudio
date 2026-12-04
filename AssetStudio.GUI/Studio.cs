@@ -972,6 +972,26 @@ namespace AssetStudio.GUI
             return str;
         }
 
+        // The Dump tab's tree: what DumpAsset shows as text, from the same type tree, as fields to open one by one.
+        // An object without a type tree shows the JSON DumpAsset falls back to.
+        public static DumpNode DumpAssetTree(Object obj, string name)
+        {
+            var resolvePPtr = DumpNode.TargetsIn(obj.assetsFile);
+            var type = obj.serializedType?.m_Type;
+            if (type == null && obj is MonoBehaviour m_MonoBehaviour)
+            {
+                type = MonoBehaviourToTypeTree(m_MonoBehaviour);
+            }
+            var dict = type?.m_Nodes?.Count > 0 ? obj.ToType(type) : null;
+            if (dict != null)
+            {
+                return DumpNode.FromType(name, dict, type, resolvePPtr);
+            }
+            var settings = new JsonSerializerSettings();
+            settings.Converters.Add(new StringEnumConverter());
+            return DumpNode.FromValue(name, Newtonsoft.Json.Linq.JToken.FromObject(obj, JsonSerializer.Create(settings)), resolvePPtr);
+        }
+
         public static void OpenFolderInExplorer(string path)
         {
             var info = new ProcessStartInfo(path);

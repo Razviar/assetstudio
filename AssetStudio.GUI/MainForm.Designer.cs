@@ -50,6 +50,7 @@ namespace AssetStudio.GUI
             modelsOnly = new System.Windows.Forms.ToolStripMenuItem();
             toolStripSeparator11 = new System.Windows.Forms.ToolStripSeparator();
             displayInfo = new System.Windows.Forms.ToolStripMenuItem();
+            dumpAsTree = new System.Windows.Forms.ToolStripMenuItem();
             enableResolveDependencies = new System.Windows.Forms.ToolStripMenuItem();
             skipContainer = new System.Windows.Forms.ToolStripMenuItem();
             toolStripSeparator12 = new System.Windows.Forms.ToolStripSeparator();
@@ -163,6 +164,7 @@ namespace AssetStudio.GUI
             classTextBox = new System.Windows.Forms.TextBox();
             tabPage5 = new System.Windows.Forms.TabPage();
             dumpTextBox = new System.Windows.Forms.TextBox();
+            dumpTreeView = new System.Windows.Forms.TreeView();
             statusStrip1 = new System.Windows.Forms.StatusStrip();
             toolStripStatusLabel1 = new System.Windows.Forms.ToolStripStatusLabel();
             statusLabelAssetCount = new System.Windows.Forms.ToolStripStatusLabel();
@@ -174,6 +176,15 @@ namespace AssetStudio.GUI
             exportAnimatorwithselectedAnimationClipMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             goToSceneHierarchyToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             showOriginalFileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpTreeContextMenu = new System.Windows.Forms.ContextMenuStrip(components);
+            dumpTreeCopyMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpTreeCopyNameMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpTreeCopyValueMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpTreeSeparator1 = new System.Windows.Forms.ToolStripSeparator();
+            dumpTreeExpandAllMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpTreeCollapseAllMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpTreeSeparator2 = new System.Windows.Forms.ToolStripSeparator();
+            dumpTreeShowTextMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             menuStrip1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)splitContainer1).BeginInit();
             splitContainer1.Panel1.SuspendLayout();
@@ -193,6 +204,7 @@ namespace AssetStudio.GUI
             tabPage5.SuspendLayout();
             statusStrip1.SuspendLayout();
             contextMenuStrip1.SuspendLayout();
+            dumpTreeContextMenu.SuspendLayout();
             SuspendLayout();
             // 
             // menuStrip1
@@ -265,7 +277,7 @@ namespace AssetStudio.GUI
             // 
             // optionsToolStripMenuItem
             // 
-            optionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { displayAll, toolStripSeparator10, enablePreview, enableModelPreview, modelsOnly, toolStripSeparator11, displayInfo, enableResolveDependencies, skipContainer, toolStripSeparator12, toolStripMenuItem14, specifyUnityCNKey, toolStripSeparator13, toolStripMenuItem18, toolStripMenuItem19, showExpOpt });
+            optionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { displayAll, toolStripSeparator10, enablePreview, enableModelPreview, modelsOnly, toolStripSeparator11, displayInfo, dumpAsTree, enableResolveDependencies, skipContainer, toolStripSeparator12, toolStripMenuItem14, specifyUnityCNKey, toolStripSeparator13, toolStripMenuItem18, toolStripMenuItem19, showExpOpt });
             optionsToolStripMenuItem.Name = "optionsToolStripMenuItem";
             optionsToolStripMenuItem.Size = new System.Drawing.Size(61, 20);
             optionsToolStripMenuItem.Text = "Options";
@@ -326,7 +338,16 @@ namespace AssetStudio.GUI
             displayInfo.Text = "Display asset information";
             displayInfo.ToolTipText = "Toggle the overlay that shows information about each asset, eg. image size, format, audio bitrate, etc.";
             displayInfo.CheckedChanged += displayAssetInfo_Check;
-            // 
+            //
+            // dumpAsTree
+            //
+            dumpAsTree.CheckOnClick = true;
+            dumpAsTree.Name = "dumpAsTree";
+            dumpAsTree.Size = new System.Drawing.Size(225, 22);
+            dumpAsTree.Text = "Show dump as a tree";
+            dumpAsTree.ToolTipText = "Show the Dump tab's type tree as a tree of fields to open, with each field's type and value,\r\ninstead of the text dump. PPtr fields name the asset they point to.";
+            dumpAsTree.CheckedChanged += dumpAsTree_CheckedChanged;
+            //
             // enableResolveDependencies
             // 
             enableResolveDependencies.Checked = true;
@@ -1265,6 +1286,7 @@ namespace AssetStudio.GUI
             // tabPage5
             // 
             tabPage5.Controls.Add(dumpTextBox);
+            tabPage5.Controls.Add(dumpTreeView);
             tabPage5.Location = new System.Drawing.Point(4, 24);
             tabPage5.Name = "tabPage5";
             tabPage5.Size = new System.Drawing.Size(768, 605);
@@ -1283,7 +1305,21 @@ namespace AssetStudio.GUI
             dumpTextBox.Size = new System.Drawing.Size(768, 605);
             dumpTextBox.TabIndex = 0;
             dumpTextBox.WordWrap = false;
-            // 
+            //
+            // dumpTreeView
+            //
+            dumpTreeView.Dock = System.Windows.Forms.DockStyle.Fill;
+            dumpTreeView.HideSelection = false;
+            dumpTreeView.Location = new System.Drawing.Point(0, 0);
+            dumpTreeView.Name = "dumpTreeView";
+            dumpTreeView.Size = new System.Drawing.Size(768, 605);
+            dumpTreeView.TabIndex = 1;
+            dumpTreeView.Visible = false;
+            dumpTreeView.BeforeExpand += dumpTreeView_BeforeExpand;
+            dumpTreeView.NodeMouseClick += dumpTreeView_NodeMouseClick;
+            dumpTreeView.NodeMouseDoubleClick += dumpTreeView_NodeMouseDoubleClick;
+            dumpTreeView.KeyDown += dumpTreeView_KeyDown;
+            //
             // statusStrip1
             // 
             statusStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { toolStripStatusLabel1, statusLabelAssetCount });
@@ -1366,7 +1402,67 @@ namespace AssetStudio.GUI
             showOriginalFileToolStripMenuItem.Text = "Show original file";
             showOriginalFileToolStripMenuItem.Visible = false;
             showOriginalFileToolStripMenuItem.Click += showOriginalFileToolStripMenuItem_Click;
-            // 
+            //
+            // dumpTreeContextMenu
+            //
+            dumpTreeContextMenu.ImageScalingSize = new System.Drawing.Size(20, 20);
+            dumpTreeContextMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { dumpTreeCopyMenuItem, dumpTreeCopyNameMenuItem, dumpTreeCopyValueMenuItem, dumpTreeSeparator1, dumpTreeExpandAllMenuItem, dumpTreeCollapseAllMenuItem, dumpTreeSeparator2, dumpTreeShowTextMenuItem });
+            dumpTreeContextMenu.Name = "dumpTreeContextMenu";
+            dumpTreeContextMenu.Size = new System.Drawing.Size(181, 148);
+            //
+            // dumpTreeCopyMenuItem
+            //
+            dumpTreeCopyMenuItem.Name = "dumpTreeCopyMenuItem";
+            dumpTreeCopyMenuItem.ShortcutKeyDisplayString = "Ctrl+C";
+            dumpTreeCopyMenuItem.Size = new System.Drawing.Size(180, 22);
+            dumpTreeCopyMenuItem.Text = "Copy line";
+            dumpTreeCopyMenuItem.Click += dumpTreeCopyMenuItem_Click;
+            //
+            // dumpTreeCopyNameMenuItem
+            //
+            dumpTreeCopyNameMenuItem.Name = "dumpTreeCopyNameMenuItem";
+            dumpTreeCopyNameMenuItem.Size = new System.Drawing.Size(180, 22);
+            dumpTreeCopyNameMenuItem.Text = "Copy name";
+            dumpTreeCopyNameMenuItem.Click += dumpTreeCopyNameMenuItem_Click;
+            //
+            // dumpTreeCopyValueMenuItem
+            //
+            dumpTreeCopyValueMenuItem.Name = "dumpTreeCopyValueMenuItem";
+            dumpTreeCopyValueMenuItem.Size = new System.Drawing.Size(180, 22);
+            dumpTreeCopyValueMenuItem.Text = "Copy value";
+            dumpTreeCopyValueMenuItem.Click += dumpTreeCopyValueMenuItem_Click;
+            //
+            // dumpTreeSeparator1
+            //
+            dumpTreeSeparator1.Name = "dumpTreeSeparator1";
+            dumpTreeSeparator1.Size = new System.Drawing.Size(177, 6);
+            //
+            // dumpTreeExpandAllMenuItem
+            //
+            dumpTreeExpandAllMenuItem.Name = "dumpTreeExpandAllMenuItem";
+            dumpTreeExpandAllMenuItem.Size = new System.Drawing.Size(180, 22);
+            dumpTreeExpandAllMenuItem.Text = "Expand all";
+            dumpTreeExpandAllMenuItem.Click += dumpTreeExpandAllMenuItem_Click;
+            //
+            // dumpTreeCollapseAllMenuItem
+            //
+            dumpTreeCollapseAllMenuItem.Name = "dumpTreeCollapseAllMenuItem";
+            dumpTreeCollapseAllMenuItem.Size = new System.Drawing.Size(180, 22);
+            dumpTreeCollapseAllMenuItem.Text = "Collapse all";
+            dumpTreeCollapseAllMenuItem.Click += dumpTreeCollapseAllMenuItem_Click;
+            //
+            // dumpTreeSeparator2
+            //
+            dumpTreeSeparator2.Name = "dumpTreeSeparator2";
+            dumpTreeSeparator2.Size = new System.Drawing.Size(177, 6);
+            //
+            // dumpTreeShowTextMenuItem
+            //
+            dumpTreeShowTextMenuItem.Name = "dumpTreeShowTextMenuItem";
+            dumpTreeShowTextMenuItem.Size = new System.Drawing.Size(180, 22);
+            dumpTreeShowTextMenuItem.Text = "Show as text";
+            dumpTreeShowTextMenuItem.Click += dumpTreeShowTextMenuItem_Click;
+            //
             // MainForm
             // 
             AllowDrop = true;
@@ -1412,6 +1508,7 @@ namespace AssetStudio.GUI
             statusStrip1.ResumeLayout(false);
             statusStrip1.PerformLayout();
             contextMenuStrip1.ResumeLayout(false);
+            dumpTreeContextMenu.ResumeLayout(false);
             ResumeLayout(false);
             PerformLayout();
         }
@@ -1560,6 +1657,17 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.ToolStripMenuItem sceneHierarchy;
         private System.Windows.Forms.ToolStripMenuItem assetMapTypeMenuItem;
         private System.Windows.Forms.ToolStripMenuItem loadCABMapToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpAsTree;
+        private System.Windows.Forms.TreeView dumpTreeView;
+        private System.Windows.Forms.ContextMenuStrip dumpTreeContextMenu;
+        private System.Windows.Forms.ToolStripMenuItem dumpTreeCopyMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpTreeCopyNameMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpTreeCopyValueMenuItem;
+        private System.Windows.Forms.ToolStripSeparator dumpTreeSeparator1;
+        private System.Windows.Forms.ToolStripMenuItem dumpTreeExpandAllMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpTreeCollapseAllMenuItem;
+        private System.Windows.Forms.ToolStripSeparator dumpTreeSeparator2;
+        private System.Windows.Forms.ToolStripMenuItem dumpTreeShowTextMenuItem;
     }
 }
 

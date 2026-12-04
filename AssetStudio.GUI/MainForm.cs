@@ -109,6 +109,7 @@ namespace AssetStudio.GUI
             enableFileLogging.Checked = Properties.Settings.Default.enableFileLogging;
             displayAll.Checked = Properties.Settings.Default.displayAll;
             displayInfo.Checked = Properties.Settings.Default.displayInfo;
+            dumpAsTree.Checked = Properties.Settings.Default.dumpAsTree;
             enablePreview.Checked = Properties.Settings.Default.enablePreview;
             enableModelPreview.Checked = Properties.Settings.Default.enableModelPreview;
             modelsOnly.Checked = Properties.Settings.Default.modelsOnly;
@@ -936,7 +937,7 @@ namespace AssetStudio.GUI
             {
                 if (tabControl2.SelectedIndex == 1)
                 {
-                    dumpTextBox.Text = DumpAsset(lastSelectedItem.Asset);
+                    ShowDump(lastSelectedItem);
                 }
                 if (enablePreview.Checked)
                 {
@@ -1678,6 +1679,8 @@ namespace AssetStudio.GUI
             textPreviewBox.Visible = false;
             fontPreviewBox.Visible = false;
             glControl.Visible = false;
+            dumpTextBox.Clear();
+            DumpTree.Clear(dumpTreeView);
             lastSelectedItem = null;
             sortColumn = -1;
             reverseSort = false;
@@ -2339,8 +2342,133 @@ namespace AssetStudio.GUI
         {
             if (tabControl2.SelectedIndex == 1 && lastSelectedItem != null)
             {
-                dumpTextBox.Text = DumpAsset(lastSelectedItem.Asset);
+                ShowDump(lastSelectedItem);
             }
+        }
+
+        // The Dump tab: the text dump, or with Options > Show dump as a tree, the same type tree as fields to open
+        private void ShowDump(AssetItem assetItem)
+        {
+            if (!dumpAsTree.Checked)
+            {
+                dumpTextBox.Text = DumpAsset(assetItem.Asset);
+                return;
+            }
+            try
+            {
+                DumpTree.Show(dumpTreeView, DumpAssetTree(assetItem.Asset, assetItem.Text));
+            }
+            catch (Exception ex)
+            {
+                DumpTree.Clear(dumpTreeView);
+                Logger.Error($"Unable to show {assetItem.TypeString} {assetItem.Text} as a tree: {ex.Message}");
+            }
+        }
+
+        private void dumpAsTree_CheckedChanged(object sender, EventArgs e)
+        {
+            var asTree = dumpAsTree.Checked;
+            Properties.Settings.Default.dumpAsTree = asTree;
+            Properties.Settings.Default.Save();
+            dumpTreeView.Visible = asTree;
+            dumpTextBox.Visible = !asTree;
+            // What the other view showed is stale now
+            dumpTextBox.Clear();
+            DumpTree.Clear(dumpTreeView);
+            if (tabControl2.SelectedIndex == 1 && lastSelectedItem != null)
+            {
+                ShowDump(lastSelectedItem);
+            }
+        }
+
+        private void dumpTreeView_BeforeExpand(object sender, TreeViewCancelEventArgs e)
+        {
+            DumpTree.LoadChildren(e.Node);
+        }
+
+        private void dumpTreeView_NodeMouseClick(object sender, TreeNodeMouseClickEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right)
+            {
+                dumpTreeView.SelectedNode = e.Node;
+                var dump = DumpTree.Of(e.Node);
+                dumpTreeCopyNameMenuItem.Enabled = dump != null;
+                dumpTreeCopyValueMenuItem.Enabled = !string.IsNullOrEmpty(dump?.ValueText);
+                dumpTreeContextMenu.Show(dumpTreeView, e.Location);
+            }
+        }
+
+        private void dumpTreeView_NodeMouseDoubleClick(object sender, TreeNodeMouseClickEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                DumpTree.ShowMore(e.Node);
+            }
+        }
+
+        private void dumpTreeView_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter && DumpTree.ShowMore(dumpTreeView.SelectedNode))
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+            else if (e.Control && e.KeyCode == Keys.C && dumpTreeView.SelectedNode != null)
+            {
+                CopyToClipboard(dumpTreeView.SelectedNode.Text);
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+        }
+
+        private static void CopyToClipboard(string text)
+        {
+            if (!string.IsNullOrEmpty(text))
+            {
+                Clipboard.SetDataObject(text);
+            }
+        }
+
+        private void dumpTreeCopyMenuItem_Click(object sender, EventArgs e)
+        {
+            CopyToClipboard(dumpTreeView.SelectedNode?.Text);
+        }
+
+        private void dumpTreeCopyNameMenuItem_Click(object sender, EventArgs e)
+        {
+            CopyToClipboard(DumpTree.Of(dumpTreeView.SelectedNode)?.Name);
+        }
+
+        private void dumpTreeCopyValueMenuItem_Click(object sender, EventArgs e)
+        {
+            CopyToClipboard(DumpTree.Of(dumpTreeView.SelectedNode)?.ValueText);
+        }
+
+        private const int DumpTreeExpandBudget = 20000;
+
+        private void dumpTreeExpandAllMenuItem_Click(object sender, EventArgs e)
+        {
+            if (dumpTreeView.Nodes.Count > 0 && !DumpTree.ExpandAll(dumpTreeView.Nodes[0], DumpTreeExpandBudget))
+            {
+                StatusStripUpdate($"Expanded about {DumpTreeExpandBudget:N0} fields: open the rest one by one.");
+            }
+        }
+
+        private void dumpTreeCollapseAllMenuItem_Click(object sender, EventArgs e)
+        {
+            dumpTreeView.BeginUpdate();
+            dumpTreeView.CollapseAll();
+            // Keep the object's own fields in sight
+            if (dumpTreeView.Nodes.Count > 0)
+            {
+                dumpTreeView.Nodes[0].Expand();
+            }
+            dumpTreeView.EndUpdate();
+        }
+
+        private void dumpTreeShowTextMenuItem_Click(object sender, EventArgs e)
+        {
+            dumpAsTree.Checked = false;
         }
         private void enableResolveDependencies_CheckedChanged(object sender, EventArgs e)
         {
