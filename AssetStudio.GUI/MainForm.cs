@@ -109,6 +109,7 @@ namespace AssetStudio.GUI
             modelsOnly.Checked = Properties.Settings.Default.modelsOnly;
             enableResolveDependencies.Checked = Properties.Settings.Default.enableResolveDependencies;
             allowDuplicates.Checked = Properties.Settings.Default.allowDuplicates;
+            overwriteExisting.Checked = Properties.Settings.Default.overwriteExisting;
             skipContainer.Checked = Properties.Settings.Default.skipContainer;
             assetsManager.ResolveDependencies = enableResolveDependencies.Checked;
             SkipContainer = Properties.Settings.Default.skipContainer;
@@ -2295,6 +2296,11 @@ namespace AssetStudio.GUI
         private void allowDuplicates_CheckedChanged(object sender, EventArgs e)
         {
             Properties.Settings.Default.allowDuplicates = allowDuplicates.Checked;
+            Properties.Settings.Default.Save();
+        }
+        private void overwriteExisting_CheckedChanged(object sender, EventArgs e)
+        {
+            Properties.Settings.Default.overwriteExisting = overwriteExisting.Checked;
             Properties.Settings.Default.Save();
         }
         private void skipContainer_CheckedChanged(object sender, EventArgs e)

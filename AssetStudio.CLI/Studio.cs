@@ -28,6 +28,9 @@ namespace AssetStudio.CLI
     {
         public static Game Game;
         public static bool SkipContainer = false;
+        // From --allow_duplicates (or the allowDuplicates setting) and --overwrite: see ExportPaths.TryReserve
+        public static bool AllowDuplicates = false;
+        public static bool OverwriteExisting = false;
         public static AssetsManager assetsManager = new AssetsManager() { ResolveDependencies = false };
         public static AssemblyLoader assemblyLoader = new AssemblyLoader();
         public static List<AssetItem> exportableAssets = new List<AssetItem>();
@@ -409,7 +412,9 @@ namespace AssetStudio.CLI
                 return exportPath + Path.DirectorySeparatorChar;
             }
 
-            ExportPaths.Reset();
+            // Not ExportPaths.Reset(): Program.Run resets once per run, because each input file is exported
+            // on its own and an asset of a later file must not replace a file of an earlier one (--overwrite).
+            var skipsBefore = ExportPaths.SkipCounts;
             // Assets that would get the same file name export one after another, in list order,
             // so the same asset gets the plain name (or " (1)") on every run; assets with
             // different names still export in parallel.
@@ -456,12 +461,10 @@ namespace AssetStudio.CLI
                 }
             });
 
-            var statusText = exportedCount == 0 ? "Nothing exported." : $"Finished exporting {exportedCount} assets.";
-
-            if (toExportCount > exportedCount)
-            {
-                statusText += $" {toExportCount - exportedCount} assets skipped (not extractable or files already exist)";
-            }
+            var skipsAfter = ExportPaths.SkipCounts;
+            var statusText = ExportPaths.Summary(toExportCount, exportedCount,
+                skipsAfter.SameName - skipsBefore.SameName, skipsAfter.Existing - skipsBefore.Existing,
+                "--allow_duplicates exports them as \"name (n)\"", "--overwrite replaces those files");
 
             Logger.Info(statusText);
         }

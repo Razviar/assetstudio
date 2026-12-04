@@ -52,6 +52,7 @@ namespace AssetStudio.GUI
             displayInfo = new System.Windows.Forms.ToolStripMenuItem();
             enableResolveDependencies = new System.Windows.Forms.ToolStripMenuItem();
             allowDuplicates = new System.Windows.Forms.ToolStripMenuItem();
+            overwriteExisting = new System.Windows.Forms.ToolStripMenuItem();
             skipContainer = new System.Windows.Forms.ToolStripMenuItem();
             toolStripSeparator12 = new System.Windows.Forms.ToolStripSeparator();
             toolStripMenuItem14 = new System.Windows.Forms.ToolStripMenuItem();
@@ -266,7 +267,7 @@ namespace AssetStudio.GUI
             // 
             // optionsToolStripMenuItem
             // 
-            optionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { displayAll, toolStripSeparator10, enablePreview, enableModelPreview, modelsOnly, toolStripSeparator11, displayInfo, enableResolveDependencies, allowDuplicates, skipContainer, toolStripSeparator12, toolStripMenuItem14, specifyUnityCNKey, toolStripSeparator13, toolStripMenuItem18, toolStripMenuItem19, showExpOpt });
+            optionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { displayAll, toolStripSeparator10, enablePreview, enableModelPreview, modelsOnly, toolStripSeparator11, displayInfo, enableResolveDependencies, allowDuplicates, overwriteExisting, skipContainer, toolStripSeparator12, toolStripMenuItem14, specifyUnityCNKey, toolStripSeparator13, toolStripMenuItem18, toolStripMenuItem19, showExpOpt });
             optionsToolStripMenuItem.Name = "optionsToolStripMenuItem";
             optionsToolStripMenuItem.Size = new System.Drawing.Size(61, 20);
             optionsToolStripMenuItem.Text = "Options";
@@ -347,7 +348,16 @@ namespace AssetStudio.GUI
             allowDuplicates.Text = "Allow duplicates";
             allowDuplicates.ToolTipText = "Toggle the behaviour of exporting assets.\r\nEnable to allow assets with duplicate names to be exported.";
             allowDuplicates.CheckedChanged += allowDuplicates_CheckedChanged;
-            // 
+            //
+            // overwriteExisting
+            //
+            overwriteExisting.CheckOnClick = true;
+            overwriteExisting.Name = "overwriteExisting";
+            overwriteExisting.Size = new System.Drawing.Size(225, 22);
+            overwriteExisting.Text = "Overwrite existing files";
+            overwriteExisting.ToolTipText = "Toggle the behaviour of exporting assets.\r\nEnable to replace files an earlier export left in the output folder.\r\nAssets of the same export never replace one another.";
+            overwriteExisting.CheckedChanged += overwriteExisting_CheckedChanged;
+            //
             // skipContainer
             // 
             skipContainer.CheckOnClick = true;
@@ -1567,6 +1577,7 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.ToolStripMenuItem assetMapTypeMenuItem;
         private System.Windows.Forms.ToolStripMenuItem loadCABMapToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem allowDuplicates;
+        private System.Windows.Forms.ToolStripMenuItem overwriteExisting;
     }
 }
 

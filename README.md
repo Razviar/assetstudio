@@ -6,6 +6,11 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 
 ## What's new
 
+**Next release** (on `main`)
+
+- `--overwrite` (CLI) and **Overwrite existing files** (GUI) replace the files of an earlier export ([#3](https://github.com/Razviar/assetstudio/issues/3)). `--allow_duplicates` brings the Allow duplicates setting to the command line.
+- The line after an export says why assets were skipped: a shared name, a file already there, or nothing to export ([#8](https://github.com/Razviar/assetstudio/issues/8)).
+
 **2.5.0**
 
 - Shader export lists each sub program's constant buffers, parameters and bindings before its code, so the decompiled `cb0[78]` can be read as `unity_MatrixVP` ([#23](https://github.com/Razviar/assetstudio/pull/23)).
@@ -106,6 +111,12 @@ With the default export type (`Convert`):
 - **Parallel export**: assets are exported on all CPU cores.
 - Each exported file gets its own name, so parallel exports never overwrite one another.
 
+### File names
+
+- When several assets share a name, only the first is exported. With **Allow duplicates** (GUI Options menu) or `--allow_duplicates` (CLI), the others are exported as `name (1)`, `name (2)`... in the same order on every run.
+- A file already in the output folder is kept and its asset skipped. With **Overwrite existing files** (GUI Options menu) or `--overwrite` (CLI), files an earlier export left are replaced. Assets of the same export still never replace one another.
+- The line after an export says how many assets were skipped for each reason: a name taken by another asset, a file already there, or nothing to export (or an error, which the log shows).
+
 ---
 
 ## How to use
@@ -117,6 +128,9 @@ CLI examples:
 ```powershell
 # Every texture in a folder of bundles, as PNG
 AssetStudio.CLI.exe "D:\Game\StreamingAssets" "D:\Out" --game Normal --types Texture2D
+
+# Export again into the same folder, replacing the files of the last export
+AssetStudio.CLI.exe "D:\Game\aa" "D:\Out" --game Normal --types Texture2D --overwrite
 
 # A game whose files say 0.0.0: give the Unity version
 AssetStudio.CLI.exe "D:\Game\aa" "D:\Out" --game Normal --unity_version 6000.0.58f2 --types Sprite Texture2D
@@ -164,6 +178,8 @@ Options:
   --key <key>                                            XOR key to decrypt MiHoYoBinData.
   --ai_file <ai_file>                                    Specify asset_index json file path (to recover GI containers).
   --dummy_dlls <dummy_dlls>                              Specify DummyDll path.
+  --allow_duplicates                                     Export assets that share a name as "name (n)" instead of skipping them (also the allowDuplicates setting in the config).
+  --overwrite                                            Replace files an earlier export left in the output folder instead of skipping those assets. Assets of this run never replace one another.
   --version                                              Show version information
   -?, -h, --help                                         Show help and usage information
 ```

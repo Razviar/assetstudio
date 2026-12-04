@@ -300,7 +300,7 @@ namespace AssetStudio.GUI
         // Reserves the output path (exports run in parallel): see ExportPaths
         private static bool TryExportFile(string dir, AssetItem item, string extension, out string fullPath)
         {
-            if (!ExportPaths.TryReserve(dir, FixFileName(item.Text), extension, Properties.Settings.Default.allowDuplicates, out fullPath))
+            if (!ExportPaths.TryReserve(dir, FixFileName(item.Text), extension, Properties.Settings.Default.allowDuplicates, Properties.Settings.Default.overwriteExisting, out fullPath))
             {
                 return false;
             }
@@ -310,7 +310,7 @@ namespace AssetStudio.GUI
 
         private static bool TryExportFolder(string dir, AssetItem item, out string fullPath)
         {
-            return ExportPaths.TryReserve(dir, FixFileName(item.Text), "", Properties.Settings.Default.allowDuplicates, out fullPath);
+            return ExportPaths.TryReserve(dir, FixFileName(item.Text), "", Properties.Settings.Default.allowDuplicates, Properties.Settings.Default.overwriteExisting, out fullPath);
         }
 
         public static bool ExportAnimationClip(AssetItem item, string exportPath)

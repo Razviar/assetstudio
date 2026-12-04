@@ -89,5 +89,62 @@ namespace AssetStudio.Tests
             ExportPaths.Reset();
             Assert.True(ExportPaths.TryReserve(dir, "A", ".png", false, out _));
         }
+
+        [Fact]
+        public void Overwrite_TakesWhatAnEarlierRunLeft_ButNeverAPathOfThisRun()
+        {
+            File.WriteAllText(Path.Combine(dir, "Card.png"), "");
+            File.WriteAllText(Path.Combine(dir, "Card (1).png"), "");
+            Directory.CreateDirectory(Path.Combine(dir, "Hero"));
+
+            Assert.True(ExportPaths.TryReserve(dir, "Card", ".png", false, true, out var card));
+            Assert.Equal(Path.Combine(dir, "Card.png"), card);
+            Assert.False(ExportPaths.TryReserve(dir, "Card", ".png", false, true, out _));
+            // With duplicates the second Card replaces the "Card (1)" an earlier run wrote
+            Assert.True(ExportPaths.TryReserve(dir, "Card", ".png", true, true, out var second));
+            Assert.Equal(Path.Combine(dir, "Card (1).png"), second);
+            Assert.True(ExportPaths.TryReserve(dir, "Hero", "", false, true, out var hero));
+            Assert.Equal(Path.Combine(dir, "Hero"), hero);
+        }
+
+        [Fact]
+        public void Overwrite_NeverPutsAFileWhereAFolderIs_NorAFolderWhereAFileIs()
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "Map.png"));
+            File.WriteAllText(Path.Combine(dir, "Rig"), "");
+
+            Assert.False(ExportPaths.TryReserve(dir, "Map", ".png", false, true, out _));
+            Assert.False(ExportPaths.TryReserve(dir, "Rig", "", false, true, out _));
+            Assert.Equal((0, 2), ExportPaths.SkipCounts);
+        }
+
+        [Fact]
+        public void SkipCounts_TellASameNameFromAnExistingFile()
+        {
+            File.WriteAllText(Path.Combine(dir, "Old.png"), "");
+
+            Assert.True(ExportPaths.TryReserve(dir, "Card", ".png", false, out _));
+            Assert.False(ExportPaths.TryReserve(dir, "Card", ".png", false, out _));
+            Assert.False(ExportPaths.TryReserve(dir, "card", ".png", false, out _));
+            Assert.False(ExportPaths.TryReserve(dir, "Old", ".png", false, out _));
+            Assert.Equal((2, 1), ExportPaths.SkipCounts);
+
+            ExportPaths.Reset();
+            Assert.Equal((0, 0), ExportPaths.SkipCounts);
+        }
+
+        [Fact]
+        public void Summary_GivesEachReasonWithItsHint()
+        {
+            Assert.Equal("Finished exporting 5 assets.", ExportPaths.Summary(5, 5, 0, 0, "dup", "over"));
+            Assert.Equal("Nothing exported. 2 assets skipped: 2 had nothing to export or failed (errors are in the log).",
+                ExportPaths.Summary(2, 0, 0, 0, "dup", "over"));
+            Assert.Equal("Finished exporting 37 assets. 35 assets skipped: 32 had the same name as another exported asset (dup); "
+                + "2 would have replaced a file already in the output folder (over); 1 had nothing to export or failed (errors are in the log).",
+                ExportPaths.Summary(72, 37, 32, 2, "dup", "over"));
+            // Counts never add up to more than were skipped
+            Assert.Equal("Finished exporting 1 asset. 1 asset skipped: 1 had the same name as another exported asset (dup).",
+                ExportPaths.Summary(2, 1, 3, 4, "dup", "over"));
+        }
     }
 }
