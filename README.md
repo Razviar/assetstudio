@@ -30,6 +30,12 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 - Sprite exports keep the colour under fully transparent pixels, so `--drop_alpha` shows it for Sprites as it does for Texture2D; those pixels used to come out black.
 - A sprite whose atlas lacks its entry, its texture or its rect is cut from its own render data instead of giving no image.
 - Files from Unity 6000.5 and later load: serialized file formats 23 to 26 (type trees stored outside the file or shared between trees), UnityFS bundle format 9, `cah:/` resource paths, and the new Sprite, SpriteAtlas, Mesh, AnimationClip, AnimatorController and Shader layouts. Ported from [AssetStudioMod](https://github.com/aelurum/AssetStudioMod) and [UnityPy](https://github.com/K0lb3/UnityPy).
+- Fixes from AssetStudioMod for every Unity version:
+  - A bundle whose blocks info is at its end loads when the file is padded or holds more bundles.
+  - Format 6 bundles from 2019.4 with a padded header load.
+  - An LZMA or Zstd block of the wrong size is an error instead of a short block.
+  - A Unity version that does not parse is read as stripped, so `--unity_version` applies.
+  - Sprites' secondary texture names are read correctly.
 
 **2.6.2**
 

@@ -282,6 +282,19 @@ reading added the discrete count times 65,536.
 As with the Renderer above, the gates compare major and minor only, so alpha builds before a change in its minor read
 the newer layout.
 
+## Bundle, version and sprite fixes from AssetStudioMod (#29, all Unity versions)
+
+| Where | Before | Now | AssetStudioMod |
+| --- | --- | --- | --- |
+| Blocks info at the end of a bundle (`BundleFile.cs`) | Read from the end of the stream: wrong for a padded bundle, and for every bundle but the last in a block file. | Read from the end of the bundle: where it starts plus the header's size. A size that does not fit the stream falls back to the stream's end, with a warning. | 585b69f |
+| Format 6 bundles from 2019.4 (`BundleFile.cs`) | The blocks info was read right after the header. | Some 2019.4 builds pad the header to 16 bytes and still write format 6. The bytes up to 16 are skipped when all of them are zero. Not when the blocks info is uncompressed and right after the header (flags exactly `0x40`), since its hash can be zeros. Not for ENCR or Star Rail bundles either. | 90ec395, 4e991d8 |
+| LZMA and Zstd blocks (`BundleFile.cs`) | A Zstd error was printed to the console and the block left short. LZMA output was never measured. | A block or a blocks info that decompresses to another size than the header gives throws, as LZ4 already did. | c20c07b |
+| A serialized file's Unity version (`SerializedFile.cs`) | A version that does not parse (no build letter, no three numbers, a number too large) threw while the file was read. | Read as stripped, with a warning: the version is then found near the files, taken from `--unity_version` or the GUI option, or asked for. | efca2a7 |
+| Secondary textures of Sprite and SpriteAtlas (`Sprite.cs`) | The name was read as a null-terminated string, which misread every field after it. | Read as an aligned string, as Unity's type tree has it. | 75ebe67 |
+
+Tests: `NewerFormatsTests.cs` (bundles, decompressed sizes, versions) and `NewerClassLayoutTests.cs` (secondary
+textures), on synthetic bytes.
+
 ## Not done, known limits
 
 * The 8 Shader errors and the missing `Program` sections described here before are fixed by #22 (2.4.2), see
@@ -297,3 +310,5 @@ the newer layout.
   from their own render data.
 * AssetStudioMod reads AnimationClip, Material, the renderers and Texture2D through the type tree when a file has one,
   and falls back to its own readers. That is not ported.
+* The 2019.4 padding check can misread a format 6 bundle from 2019.4 or later whose blocks info is at the end and whose
+  first block starts with zeros up to the next 16 bytes. AssetStudioMod reads such a bundle the same way.
