@@ -121,7 +121,7 @@ namespace AssetStudio.CLI
             DummyDllFolder = new Option<DirectoryInfo>("--dummy_dlls", "Specify DummyDll path.").LegalFilePathsOnly();
             AllowDuplicates = new Option<bool>("--allow_duplicates", "Export assets that share a name as \"name (n)\" instead of skipping them (also the allowDuplicates setting in the config).");
             Overwrite = new Option<bool>("--overwrite", "Replace files an earlier export left in the output folder instead of skipping those assets. Assets of this run never replace one another.");
-            Input =new Argument<FileInfo>("input_path", "Input file/folder.").LegalFilePathsOnly();
+            Input = new Argument<FileInfo>("input_path", "Input file/folder.").LegalFilePathsOnly();
             Output = new Argument<DirectoryInfo>("output_path", "Output folder.").LegalFilePathsOnly();
 
             Key = new Option<byte>("--key", result =>
@@ -295,7 +295,7 @@ namespace AssetStudio.CLI
             DummyDllFolder = bindingContext.ParseResult.GetValueForOption(DummyDllFolder),
             AllowDuplicates = bindingContext.ParseResult.GetValueForOption(AllowDuplicates),
             Overwrite = bindingContext.ParseResult.GetValueForOption(Overwrite),
-            Input =bindingContext.ParseResult.GetValueForArgument(Input),
+            Input = bindingContext.ParseResult.GetValueForArgument(Input),
             Output = bindingContext.ParseResult.GetValueForArgument(Output)
         };
     }

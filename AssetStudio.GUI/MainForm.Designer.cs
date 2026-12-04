@@ -348,16 +348,16 @@ namespace AssetStudio.GUI
             allowDuplicates.Text = "Allow duplicates";
             allowDuplicates.ToolTipText = "Toggle the behaviour of exporting assets.\r\nEnable to allow assets with duplicate names to be exported.";
             allowDuplicates.CheckedChanged += allowDuplicates_CheckedChanged;
-            //
+            // 
             // overwriteExisting
-            //
+            // 
             overwriteExisting.CheckOnClick = true;
             overwriteExisting.Name = "overwriteExisting";
             overwriteExisting.Size = new System.Drawing.Size(225, 22);
             overwriteExisting.Text = "Overwrite existing files";
             overwriteExisting.ToolTipText = "Toggle the behaviour of exporting assets.\r\nEnable to replace files an earlier export left in the output folder.\r\nAssets of the same export never replace one another.";
             overwriteExisting.CheckedChanged += overwriteExisting_CheckedChanged;
-            //
+            // 
             // skipContainer
             // 
             skipContainer.CheckOnClick = true;
