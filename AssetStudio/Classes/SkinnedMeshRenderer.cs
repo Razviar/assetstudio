@@ -42,6 +42,25 @@ namespace AssetStudio
                 m_BlendShapeWeights = reader.ReadSingleArray();
             }
 
+            // m_RootBone and m_AABB end the object in Unity's layout, but only the Genshin group read them before.
+            // For any other game a tail that does not fit (its own layout, read without a type tree) is left out, so
+            // the renderer still loads with what was read, as it did; with a type tree, Read then uses that instead.
+            var tailStart = reader.Position;
+            try
+            {
+                ReadTail(reader);
+            }
+            catch (Exception) when (!reader.Game.Type.IsGIGroup())
+            {
+                reader.Position = tailStart;
+                m_RootBone = null;
+                m_AABB = null;
+                m_DirtyAABB = false;
+            }
+        }
+
+        private void ReadTail(ObjectReader reader)
+        {
             if (version[0] > 3 || (version[0] == 3 && version[1] >= 5)) //3.5 and up
             {
                 m_RootBone = new PPtr<Transform>(reader);

@@ -369,6 +369,38 @@ namespace AssetStudio.Tests
         }
 
         [Fact]
+        public void WithoutATypeTree_ARendererThatEndsBeforeRootBone_StillLoads()
+        {
+            // A game's renderer that stops after m_BlendShapeWeights: only the Genshin group read the tail before,
+            // so for any other game it must not make the object fail to load
+            using var log = new LogCapture();
+            var v = new Values();
+            var b = RendererFields("SkinnedMeshRenderer", v)
+                .Int("m_Quality", 0).Bool("m_UpdateWhenOffscreen", false).Bool("m_SkinnedMotionVectors", true, align: true)
+                .PPtr("Mesh", "m_Mesh", v.Mesh)
+                .PPtrs("Transform", "m_Bones", v.Bones, align: true)
+                .FloatArray("m_BlendShapeWeights", v.Weights);
+
+            var renderer = SkinnedMeshRenderer.Read(Reader(ClassIDType.SkinnedMeshRenderer, b, null));
+
+            AssertRendererValues(v, renderer);
+            Assert.Equal(v.Mesh, renderer.m_Mesh.m_PathID);
+            Assert.Equal(v.Bones, renderer.m_Bones.Select(x => x.m_PathID));
+            Assert.Equal(v.Weights, renderer.m_BlendShapeWeights);
+            Assert.Null(renderer.m_RootBone);
+            Assert.Null(renderer.m_AABB);
+            Assert.Empty(log.Of(LoggerEvent.Warning));
+
+            // With a type tree too: the read without the tail ends at the object's end, so it stands
+            var withTree = Reader(ClassIDType.SkinnedMeshRenderer, b, b);
+            var again = SkinnedMeshRenderer.Read(withTree);
+            Assert.Equal(ObjectStart + withTree.byteSize, withTree.Position);
+            Assert.Equal(v.Mesh, again.m_Mesh.m_PathID);
+            Assert.Equal(v.Bones, again.m_Bones.Select(x => x.m_PathID));
+            Assert.Empty(Fallbacks(log));
+        }
+
+        [Fact]
         public void WhenTheTypeTreeDoesNotReadEither_ItWarns_AndTheReadersExceptionStands()
         {
             using var log = new LogCapture();
