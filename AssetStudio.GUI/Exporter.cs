@@ -45,21 +45,24 @@ namespace AssetStudio.GUI
             if (m_AudioData == null || m_AudioData.Length == 0)
                 return false;
             var converter = new AudioClipConverter(m_AudioClip);
+            string exportFullPath;
             if (Properties.Settings.Default.convertAudio && converter.IsSupport)
             {
-                if (!TryExportFile(exportPath, item, ".wav", out var exportFullPath))
+                if (!TryExportFile(exportPath, item, ".wav", out exportFullPath))
                     return false;
-                var buffer = converter.ConvertToWav();
-                if (buffer == null)
-                    return false;
-                File.WriteAllBytes(exportFullPath, buffer);
+                var buffer = converter.ConvertToWav(m_AudioData, out var error);
+                if (buffer != null)
+                {
+                    File.WriteAllBytes(exportFullPath, buffer);
+                    return true;
+                }
+                // FMOD cannot decode every format it is given (XMA on a PC, a damaged clip): the clip's own data
+                // is written instead, as with conversion off, where nothing was written before
+                Logger.Warning($"AudioClip \"{item.Text}\" could not be converted to WAV ({error}): exported as {converter.GetExtensionName()} instead");
             }
-            else
-            {
-                if (!TryExportFile(exportPath, item, converter.GetExtensionName(), out var exportFullPath))
-                    return false;
-                File.WriteAllBytes(exportFullPath, m_AudioData);
-            }
+            if (!TryExportFile(exportPath, item, converter.GetExtensionName(), out exportFullPath))
+                return false;
+            File.WriteAllBytes(exportFullPath, m_AudioData);
             return true;
         }
 

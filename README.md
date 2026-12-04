@@ -37,6 +37,7 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
   - A Unity version that does not parse is read as stripped, so `--unity_version` applies.
   - Sprites' secondary texture names are read correctly.
 - Models whose MeshRenderer or SkinnedMeshRenderer the built-in reader cannot read are read from the file's type tree when it has one, so they export with their meshes, materials and bones instead of failing to load or coming out empty ([#4](https://github.com/Razviar/assetstudio/issues/4), [#11](https://github.com/Razviar/assetstudio/issues/11)). Those files no longer need "Parse" unticked for renderers.
+- An AudioClip that FMOD cannot convert to WAV (XMA on a PC, a damaged clip) is exported as its own data, such as `.fsb`, with a warning naming the clip. Before, nothing was written and nothing logged. A clip that fails no longer leaves FMOD open, which after a few failures stopped every later clip from converting. 8-bit clips, and clips FMOD decodes to floating point, are written as proper WAV files.
 
 **2.6.2**
 
