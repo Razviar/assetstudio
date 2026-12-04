@@ -6,7 +6,7 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 
 ## What's new
 
-**Next release**
+**2.7.0**
 
 Many of these changes are ported from [AssetStudioMod](https://github.com/aelurum/AssetStudioMod) (aelurum, MIT).
 
