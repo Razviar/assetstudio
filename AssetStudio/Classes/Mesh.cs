@@ -798,6 +798,19 @@ namespace AssetStudio
                 DecompressCompressedMesh();
             }
 
+            if (m_IndexBuffer == null || m_IndexBuffer.Length == 0)
+            {
+                if (m_SubMeshes.Any(x => x.indexCount > 0))
+                {
+                    Logger.Warning($"Mesh \"{m_Name}\" (PathID {m_PathID}) has no index buffer: it is read without faces");
+                    foreach (var m_SubMesh in m_SubMeshes)
+                    {
+                        m_SubMesh.indexCount = 0;
+                    }
+                }
+                return;
+            }
+
             GetTriangles();
         }
 
@@ -908,6 +921,14 @@ namespace AssetStudio
                                     if (m_Skin == null)
                                     {
                                         InitMSkin();
+                                        //No weight channel: Unity leaves the weights out when each vertex follows one bone
+                                        if (m_Channel.dimension == 1)
+                                        {
+                                            for (int i = 0; i < m_VertexCount; i++)
+                                            {
+                                                m_Skin[i].weight[0] = 1f;
+                                            }
+                                        }
                                     }
                                     for (int i = 0; i < m_VertexCount; i++)
                                     {
@@ -1136,7 +1157,20 @@ namespace AssetStudio
             //IndexBuffer
             if (m_CompressedMesh.m_Triangles.m_NumItems > 0)
             {
-                m_IndexBuffer = Array.ConvertAll(m_CompressedMesh.m_Triangles.UnpackInts(), x => (uint)x);
+                var m_Triangles = m_CompressedMesh.m_Triangles;
+                if (!m_Use16BitIndices && m_Triangles.m_NumItems / 2 == m_SubMeshes.Sum(x => (long)x.indexCount))
+                {
+                    //32-bit indices kept as raw bytes and counted as two 16-bit items each (AssetStudioMod issue 147)
+                    m_IndexBuffer = new uint[m_Triangles.m_Data.Length / 4];
+                    for (int i = 0; i < m_IndexBuffer.Length; i++)
+                    {
+                        m_IndexBuffer[i] = BinaryPrimitives.ReadUInt32LittleEndian(m_Triangles.m_Data.AsSpan(i * 4));
+                    }
+                }
+                else
+                {
+                    m_IndexBuffer = Array.ConvertAll(m_Triangles.UnpackInts(), x => (uint)x);
+                }
             }
             //Color
             if (m_CompressedMesh.m_Colors?.m_NumItems > 0)
@@ -1219,7 +1253,9 @@ namespace AssetStudio
                 }
                 else
                 {
-                    throw new NotSupportedException("Failed getting triangles. Submesh topology is lines or points.");
+                    //Lines or points have no faces: leave this submesh empty and keep the others
+                    Logger.Warning($"Mesh \"{m_Name}\" (PathID {m_PathID}): submesh {m_SubMeshes.IndexOf(m_SubMesh)} is drawn as {topology}, which has no faces; it is left empty");
+                    m_SubMesh.indexCount = 0;
                 }
             }
         }

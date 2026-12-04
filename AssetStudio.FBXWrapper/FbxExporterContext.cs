@@ -231,19 +231,22 @@ namespace AssetStudio.FbxInterop
 
                     foreach (var bone in boneList)
                     {
+                        // A bone without a node gets an empty slot, so the slots stay in step with the bone indices
+                        var cluster = IntPtr.Zero;
                         if (bone.Path != null)
                         {
                             var frame = rootFrame.FindFrameByPath(bone.Path);
-                            var boneNode = _frameToNode[frame];
-
-                            var cluster = AsFbxMeshCreateCluster(_pContext, boneNode);
-
-                            AsFbxMeshAddCluster(pClusterArray, cluster);
+                            if (frame != null && _frameToNode.TryGetValue(frame, out var boneNode))
+                            {
+                                cluster = AsFbxMeshCreateCluster(_pContext, boneNode);
+                            }
+                            else
+                            {
+                                Logger.Debug($"Bone \"{bone.Path}\" of mesh \"{importedMesh.Path}\" has no node in the model; its weights are left out");
+                            }
                         }
-                        else
-                        {
-                            AsFbxMeshAddCluster(pClusterArray, IntPtr.Zero);
-                        }
+
+                        AsFbxMeshAddCluster(pClusterArray, cluster);
                     }
                 }
 

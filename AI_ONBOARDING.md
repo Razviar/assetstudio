@@ -64,6 +64,13 @@ LoadFiles / LoadFolder (AssetsManager)
 - **GUI look**: `Theming/Theme.cs` styles a form and every control in it. Each form calls `Theme.Apply(this)` after `InitializeComponent`, and a new form must too, or it shows the system's grey in dark mode. The `theme` setting holds System, Light or Dark; `Theme.SetMode` restyles every open form. Detail lists are owner-drawn; `ListPainter` draws what owner drawing does not reach (group titles, the space below the rows, the header right of the last column). Column widths and grid rows are scaled to the display's DPI when a form is styled the first time. Export switches belong in the Export options dialog (`ExportOptions.cs`), not in the Options menu.
 - **A reader that throws**: `AssetsManager.ReadAssets` catches each object's failure and logs "Unable to load object"; the rest of the file still loads. Readers themselves do not catch: a wrong layout should fail loudly, not produce half an object.
 - **Type tree reads** (`TypeTreeHelper.ReadType`): a field that fails is logged as a warning, set to null, and the fields after it are left out, because the stream is out of step from there.
+- **Models** (`Mesh`, `ModelConverter`, `FbxExporterContext`): a model still exports when a part of it cannot be used, and the log names the part.
+  - An AnimationClip that fails to convert is left out of the model; the other clips stay.
+  - A submesh drawn as lines or points, and a mesh with no index buffer, load without faces there. A submesh's `indexCount` always equals the indices it has in `m_Indices`, and the faces loop never reads past them.
+  - A skinned mesh with blend indices and no weight channel (one bone per vertex) gets weight 1 for that bone.
+  - A bone with no node in the model gets an empty cluster slot (logged at Debug).
+  - `ModelConverter.Options.exportAnimations = false` lists the clips by name and sample rate without converting them; the FBX takes its frame rate from the first clip, so its output does not change. It defaults to true; the CLI and GUI exporters do not pass their `exportAnimations` setting to it yet.
+  - `MeshDecodingTests` (Mesh objects written byte by byte) and `ModelConverterTests` (hand-made GameObjects) cover these.
 
 ---
 
