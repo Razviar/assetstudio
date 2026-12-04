@@ -682,6 +682,12 @@ namespace AssetStudio
             m_Extent = reader.ReadVector3();
         }
 
+        public AABB(Vector3 m_Center, Vector3 m_Extent)
+        {
+            this.m_Center = m_Center;
+            this.m_Extent = m_Extent;
+        }
+
         public YAMLNode ExportYAML(int[] version)
         {
             var node = new YAMLMappingNode();

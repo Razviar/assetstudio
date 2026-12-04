@@ -36,6 +36,7 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
   - An LZMA or Zstd block of the wrong size is an error instead of a short block.
   - A Unity version that does not parse is read as stripped, so `--unity_version` applies.
   - Sprites' secondary texture names are read correctly.
+- Models whose MeshRenderer or SkinnedMeshRenderer the built-in reader cannot read are read from the file's type tree when it has one, so they export with their meshes, materials and bones instead of failing to load or coming out empty ([#4](https://github.com/Razviar/assetstudio/issues/4), [#11](https://github.com/Razviar/assetstudio/issues/11)). Those files no longer need "Parse" unticked for renderers.
 
 **2.6.2**
 
@@ -253,7 +254,7 @@ Options:
 NOTES:
 
 ```
-- in case of any "MeshRenderer/SkinnedMeshRenderer" errors, open "Options -> Export options", pick MeshRenderer in the "Selected unity type can:" list and untick "Parse", then do the same for SkinnedMeshRenderer, before loading assets.
+- a MeshRenderer or SkinnedMeshRenderer that the built-in reader cannot read (a Unity version or a game's own fields it does not know) is read from the file's type tree, when the file has one, and the log says so at Debug level. In a file without type trees they are read as before.
 - in case of need to export models/animators without fetching all animations, untick "Collect animations" in "Options -> Export options" (Fbx group).
 - games that strip the Unity version from their bundles (the header says 0.0.0, e.g. Marvel Snap) need the version given with --unity_version (CLI) or the "Specify Unity version" box in the Options menu (GUI).
 - a MonoBehaviour's [SerializeReference] fields hold ids, and the objects they point to are in its "references" block, written as UnityPy reads it: {"version": 2, "RefIds": [{"rid", "type": {"class", "ns", "asm"}, "data"}, ...]}. A null reference has no "data". Files from Unity 2019.3 to 2021.1 (registry version 1) come out in the same shape, rid being the entry's index.

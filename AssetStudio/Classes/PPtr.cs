@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 
 namespace AssetStudio
 {
@@ -26,6 +27,18 @@ namespace AssetStudio
             m_FileID = reader.ReadInt32();
             m_PathID = reader.m_Version < SerializedFileFormatVersion.Unknown_14 ? reader.ReadInt32() : reader.ReadInt64();
             assetsFile = reader.assetsFile;
+        }
+
+        // A PPtr as TypeTreeHelper.ReadType gives it: a dictionary of m_FileID and m_PathID (an int before format 14)
+        public PPtr(OrderedDictionary pptr, SerializedFile assetsFile)
+        {
+            if (pptr == null)
+            {
+                throw new InvalidDataException($"No PPtr<{typeof(T).Name}> in the type tree read");
+            }
+            m_FileID = Convert.ToInt32(pptr["m_FileID"]);
+            m_PathID = Convert.ToInt64(pptr["m_PathID"]);
+            this.assetsFile = assetsFile;
         }
 
         public YAMLNode ExportYAML(int[] version)
