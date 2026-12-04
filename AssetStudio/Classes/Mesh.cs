@@ -1157,7 +1157,20 @@ namespace AssetStudio
             //IndexBuffer
             if (m_CompressedMesh.m_Triangles.m_NumItems > 0)
             {
-                m_IndexBuffer = Array.ConvertAll(m_CompressedMesh.m_Triangles.UnpackInts(), x => (uint)x);
+                var m_Triangles = m_CompressedMesh.m_Triangles;
+                if (!m_Use16BitIndices && m_Triangles.m_NumItems / 2 == m_SubMeshes.Sum(x => (long)x.indexCount))
+                {
+                    //32-bit indices kept as raw bytes and counted as two 16-bit items each (AssetStudioMod issue 147)
+                    m_IndexBuffer = new uint[m_Triangles.m_Data.Length / 4];
+                    for (int i = 0; i < m_IndexBuffer.Length; i++)
+                    {
+                        m_IndexBuffer[i] = BinaryPrimitives.ReadUInt32LittleEndian(m_Triangles.m_Data.AsSpan(i * 4));
+                    }
+                }
+                else
+                {
+                    m_IndexBuffer = Array.ConvertAll(m_Triangles.UnpackInts(), x => (uint)x);
+                }
             }
             //Color
             if (m_CompressedMesh.m_Colors?.m_NumItems > 0)

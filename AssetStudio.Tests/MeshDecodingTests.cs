@@ -262,5 +262,64 @@ namespace AssetStudio.Tests
             Assert.Empty(mesh.m_Indices);
             Assert.Empty(log.Of(LoggerEvent.Warning));
         }
+
+        // --- Compressed index buffer of a mesh with 32-bit indices (AssetStudioMod issue 147) ---
+
+        private static uint[] OldReading(Mesh mesh)
+        {
+            // What the reader did before for every compressed index buffer: unpack m_Triangles item by item
+            var compressed = (CompressedMesh)typeof(Mesh).GetField("m_CompressedMesh", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(mesh);
+            return Array.ConvertAll(compressed.m_Triangles.UnpackInts(), x => (uint)x);
+        }
+
+        [Fact]
+        public void CompressedIndices_32Bit_KeptAsRawBytes_ReadAsWholeIndices()
+        {
+            // Three 32-bit indices stored as their bytes, counted as six 16-bit items: twice the index count
+            using var log = new LogCapture();
+            var raw = new uint[] { 0, 1, 65538 }.SelectMany(BitConverter.GetBytes).ToArray();
+            var mesh = Read(new Spec
+            {
+                SubMeshes = { (0, 3, GfxPrimitiveType.Triangles) },
+                IndexFormat = 1,
+                Triangles = (6, 16, raw),
+            });
+
+            Assert.Equal(new uint[] { 0, 1, 65538 }, mesh.m_Indices);
+            // The old reading took each 16-bit half for an index
+            Assert.Equal(new uint[] { 0, 0, 1, 0, 2, 1 }, OldReading(mesh));
+        }
+
+        [Fact]
+        public void CompressedIndices_32Bit_PackedOnePerIndex_ReadAsBefore()
+        {
+            // Unity's own packing: one item per index, as many bits as the largest index needs
+            using var log = new LogCapture();
+            var mesh = Read(new Spec
+            {
+                SubMeshes = { (0, 3, GfxPrimitiveType.Triangles) },
+                IndexFormat = 1,
+                Triangles = (3, 17, Pack(17, 0, 1, 65538)),
+            });
+
+            Assert.Equal(new uint[] { 0, 1, 65538 }, mesh.m_Indices);
+            Assert.Equal(new uint[] { 0, 1, 65538 }, OldReading(mesh));
+        }
+
+        [Fact]
+        public void CompressedIndices_16Bit_TwiceTheIndexCount_ReadAsBefore()
+        {
+            // With 16-bit indices the item count never means raw 32-bit bytes: the first items are the indices
+            using var log = new LogCapture();
+            var mesh = Read(new Spec
+            {
+                SubMeshes = { (0, 3, GfxPrimitiveType.Triangles) },
+                IndexFormat = 0,
+                Triangles = (6, 16, Pack(16, 2, 1, 0, 0, 0, 0)),
+            });
+
+            Assert.Equal(new uint[] { 2, 1, 0 }, mesh.m_Indices);
+            Assert.Equal(new uint[] { 2, 1, 0, 0, 0, 0 }, OldReading(mesh));
+        }
     }
 }
