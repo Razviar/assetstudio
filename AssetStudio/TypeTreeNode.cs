@@ -29,6 +29,8 @@ namespace AssetStudio
             m_MetaFlag = align ? 0x4000 : 0;
         }
 
+        public TypeTreeNode Clone() => (TypeTreeNode)MemberwiseClone();
+
         public override string ToString()
         {
             var sb = new StringBuilder();

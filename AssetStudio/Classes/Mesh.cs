@@ -711,11 +711,21 @@ namespace AssetStudio
                 var m_ColliderType = reader.ReadInt32();
             }
 
-            int m_MeshUsageFlags = reader.ReadInt32();
-
-            if (version[0] > 2022 || (version[0] == 2022 && version[1] >= 1)) //2022.1 and up
+            if (version[0] > 6000 || (version[0] == 6000 && version[1] >= 6)) //6000.6 and up: two flags in place of m_MeshUsageFlags
             {
                 int m_CookingOptions = reader.ReadInt32();
+                var m_PreBakeConvexCollisionMesh = reader.ReadBoolean();
+                var m_PreBakeTriangleCollisionMesh = reader.ReadBoolean();
+                reader.AlignStream();
+            }
+            else
+            {
+                int m_MeshUsageFlags = reader.ReadInt32();
+
+                if (version[0] > 2022 || (version[0] == 2022 && version[1] >= 1)) //2022.1 and up
+                {
+                    int m_CookingOptions = reader.ReadInt32();
+                }
             }
 
             if (version[0] >= 5) //5.0 and up
@@ -779,7 +789,7 @@ namespace AssetStudio
             {
                 if (m_VertexData.m_VertexCount > 0)
                 {
-                    var resourceReader = new ResourceReader(m_StreamData.path, assetsFile, m_StreamData.offset, m_StreamData.size);
+                    var resourceReader = new ResourceReader(m_StreamData.path, assetsFile, m_StreamData.offset, m_StreamData.size, ClassIDType.Mesh);
                     m_VertexData.m_DataSize = resourceReader.GetData();
                 }
             }

@@ -82,7 +82,7 @@ namespace AssetStudio
             ResourceReader resourceReader;
             if (!string.IsNullOrEmpty(m_Source))
             {
-                resourceReader = new ResourceReader(m_Source, assetsFile, m_Offset, m_Size);
+                resourceReader = new ResourceReader(m_Source, assetsFile, m_Offset, m_Size, ClassIDType.AudioClip);
             }
             else
             {

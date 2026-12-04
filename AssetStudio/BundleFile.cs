@@ -75,6 +75,8 @@ namespace AssetStudio
             public uint compressedSize;
             public uint uncompressedSize;
             public StorageBlockFlags flags;
+            // Bundle format 9 (Unity 6000.7) and up: where the block starts, from the start of the block data; -1 before
+            public long offset = -1;
 
             public override string ToString()
             {
@@ -500,6 +502,11 @@ namespace AssetStudio
                         compressedSize = blocksInfoReader.ReadUInt32(),
                         flags = (StorageBlockFlags)blocksInfoReader.ReadUInt16()
                     });
+                    if (m_Header.version >= 9)
+                    {
+                        // 6000.7: blocks are padded to 16 bytes, and each one says where it starts
+                        m_BlocksInfo[i].offset = (long)blocksInfoReader.ReadUInt64();
+                    }
 
                     Logger.Verbose($"Block {i} Info: {m_BlocksInfo[i]}");
                 }
@@ -530,10 +537,15 @@ namespace AssetStudio
         {
             Logger.Verbose($"Writing block to blocks stream...");
 
+            var dataStart = reader.Position;
             for (int i = 0; i < m_BlocksInfo.Count; i++)
             {
                 Logger.Verbose($"Reading block {i}...");
                 var blockInfo = m_BlocksInfo[i];
+                if (blockInfo.offset >= 0)
+                {
+                    reader.Position = dataStart + blockInfo.offset;
+                }
                 var compressionType = (CompressionType)(blockInfo.flags & StorageBlockFlags.CompressionTypeMask);
                 Logger.Verbose($"Block compression type {compressionType}");
                 switch (compressionType) //kStorageBlockCompressionTypeMask

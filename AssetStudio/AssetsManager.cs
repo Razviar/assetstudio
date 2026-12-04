@@ -41,6 +41,8 @@ namespace AssetStudio
 
         internal Dictionary<string, int> assetsFileIndexCache = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         internal ConcurrentDictionary<string, BinaryReader> resourceFileReaders = new ConcurrentDictionary<string, BinaryReader>(StringComparer.OrdinalIgnoreCase);
+        // Unity 6000.7 and up: the shared type sub-trees every loaded file holds, by hash
+        internal ConcurrentDictionary<string, SerializedFile.TypeTreeInfo> sharedSubTrees = new ConcurrentDictionary<string, SerializedFile.TypeTreeInfo>(StringComparer.OrdinalIgnoreCase);
 
         internal List<string> importFiles = new List<string>();
         internal ConcurrentDictionary<string, byte> importFilesHash = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
@@ -225,6 +227,12 @@ namespace AssetStudio
             noexistFiles.Clear();
             assetsFileListHash.Clear();
             AssetsHelper.ClearOffsets();
+
+            // Unity 6000.5 and up: type trees stored outside their file, and shared sub-trees, from any loaded file
+            foreach (var assetsFile in assetsFileList.Where(x => x.HasPendingTypeTrees))
+            {
+                assetsFile.ResolveTypeTrees();
+            }
 
             if (!SkipProcess)
             {
@@ -1142,6 +1150,7 @@ namespace AssetStudio
                 resourceFileReader.Value.Close();
             }
             resourceFileReaders.Clear();
+            sharedSubTrees.Clear();
 
             assetsFileIndexCache.Clear();
 

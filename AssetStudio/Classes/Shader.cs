@@ -48,15 +48,55 @@ namespace AssetStudio
         }
     }
 
+    /// <summary>
+    /// Unity 6000.6 and up (6000.6.0a2) store a parameter's register as a Binding (encoded data and slot) where older
+    /// versions store one int. The readers keep the slot in the old index fields too, so code written for those keeps working.
+    /// </summary>
+    public class ShaderBinding
+    {
+        public uint m_EncodedData;
+        public uint m_Slot;
+
+        public ShaderBinding(EndianBinaryReader reader)
+        {
+            m_EncodedData = reader.ReadUInt32();
+            m_Slot = reader.ReadUInt32();
+        }
+
+        internal static bool HasBindings(int[] version) => version[0] > 6000 || (version[0] == 6000 && version[1] >= 6); //6000.6 and up
+    }
+
+    /// <summary>Unity 6000.7 and up (6000.7.0a2): takes the place of a program's own vector and matrix parameters.</summary>
+    public class SpecializationConstantParameter
+    {
+        public int m_NameIndex;
+        public ShaderBinding m_Binding;
+
+        public SpecializationConstantParameter(EndianBinaryReader reader)
+        {
+            m_NameIndex = reader.ReadInt32();
+            m_Binding = new ShaderBinding(reader);
+        }
+    }
+
     public class SamplerParameter
     {
         public uint sampler;
         public int bindPoint;
+        public ShaderBinding m_Binding;
 
-        public SamplerParameter(EndianBinaryReader reader)
+        public SamplerParameter(ObjectReader reader)
         {
             sampler = reader.ReadUInt32();
-            bindPoint = reader.ReadInt32();
+            if (ShaderBinding.HasBindings(reader.version)) //6000.6 and up
+            {
+                m_Binding = new ShaderBinding(reader);
+                bindPoint = (int)m_Binding.m_Slot;
+            }
+            else
+            {
+                bindPoint = reader.ReadInt32();
+            }
         }
     }
     public enum TextureDimension
@@ -380,14 +420,26 @@ namespace AssetStudio
         public int m_SamplerIndex;
         public bool m_MultiSampled;
         public sbyte m_Dim;
+        public ShaderBinding m_Binding;
+        public ShaderBinding m_SamplerBinding;
 
         public TextureParameter(ObjectReader reader)
         {
             var version = reader.version;
 
             m_NameIndex = reader.ReadInt32();
-            m_Index = reader.ReadInt32();
-            m_SamplerIndex = reader.ReadInt32();
+            if (ShaderBinding.HasBindings(version)) //6000.6 and up
+            {
+                m_Binding = new ShaderBinding(reader);
+                m_SamplerBinding = new ShaderBinding(reader);
+                m_Index = (int)m_Binding.m_Slot;
+                m_SamplerIndex = (int)m_SamplerBinding.m_Slot;
+            }
+            else
+            {
+                m_Index = reader.ReadInt32();
+                m_SamplerIndex = reader.ReadInt32();
+            }
             if (version[0] > 2017 || (version[0] == 2017 && version[1] >= 3)) //2017.3 and up
             {
                 m_MultiSampled = reader.ReadBoolean();
@@ -402,16 +454,30 @@ namespace AssetStudio
         public int m_NameIndex;
         public int m_Index;
         public int m_ArraySize;
+        public ShaderBinding m_Binding;
+        public int m_ResourceType;
 
         public BufferBinding(ObjectReader reader)
         {
             var version = reader.version;
 
             m_NameIndex = reader.ReadInt32();
-            m_Index = reader.ReadInt32();
+            if (ShaderBinding.HasBindings(version)) //6000.6 and up
+            {
+                m_Binding = new ShaderBinding(reader);
+                m_Index = (int)m_Binding.m_Slot;
+            }
+            else
+            {
+                m_Index = reader.ReadInt32();
+            }
             if (version[0] >= 2020) //2020.1 and up
             {
                 m_ArraySize = reader.ReadInt32();
+            }
+            if (ShaderBinding.HasBindings(version)) //6000.6 and up (6000.6.0a7)
+            {
+                m_ResourceType = reader.ReadInt32();
             }
         }
     }
@@ -472,12 +538,24 @@ namespace AssetStudio
         public int m_NameIndex;
         public int m_Index;
         public int m_OriginalIndex;
+        public ShaderBinding m_Binding;
+        public ShaderBinding m_OriginalBinding;
 
-        public UAVParameter(EndianBinaryReader reader)
+        public UAVParameter(ObjectReader reader)
         {
             m_NameIndex = reader.ReadInt32();
-            m_Index = reader.ReadInt32();
-            m_OriginalIndex = reader.ReadInt32();
+            if (ShaderBinding.HasBindings(reader.version)) //6000.6 and up
+            {
+                m_Binding = new ShaderBinding(reader);
+                m_OriginalBinding = new ShaderBinding(reader);
+                m_Index = (int)m_Binding.m_Slot;
+                m_OriginalIndex = (int)m_OriginalBinding.m_Slot;
+            }
+            else
+            {
+                m_Index = reader.ReadInt32();
+                m_OriginalIndex = reader.ReadInt32();
+            }
         }
     }
 
@@ -528,21 +606,36 @@ namespace AssetStudio
         public List<BufferBinding> m_ConstantBufferBindings;
         public List<UAVParameter> m_UAVParams;
         public List<SamplerParameter> m_Samplers;
+        public List<SpecializationConstantParameter> m_SpecializationConstantParams;
 
         public SerializedProgramParameters(ObjectReader reader)
         {
-            int numVectorParams = reader.ReadInt32();
-            m_VectorParams = new List<VectorParameter>();
-            for (int i = 0; i < numVectorParams; i++)
-            {
-                m_VectorParams.Add(new VectorParameter(reader));
-            }
+            var version = reader.version;
 
-            int numMatrixParams = reader.ReadInt32();
+            m_VectorParams = new List<VectorParameter>();
             m_MatrixParams = new List<MatrixParameter>();
-            for (int i = 0; i < numMatrixParams; i++)
+            m_SpecializationConstantParams = new List<SpecializationConstantParameter>();
+            if (version[0] > 6000 || (version[0] == 6000 && version[1] >= 7)) //6000.7 and up (6000.7.0a2)
             {
-                m_MatrixParams.Add(new MatrixParameter(reader));
+                int numSpecializationConstantParams = reader.ReadInt32();
+                for (int i = 0; i < numSpecializationConstantParams; i++)
+                {
+                    m_SpecializationConstantParams.Add(new SpecializationConstantParameter(reader));
+                }
+            }
+            else
+            {
+                int numVectorParams = reader.ReadInt32();
+                for (int i = 0; i < numVectorParams; i++)
+                {
+                    m_VectorParams.Add(new VectorParameter(reader));
+                }
+
+                int numMatrixParams = reader.ReadInt32();
+                for (int i = 0; i < numMatrixParams; i++)
+                {
+                    m_MatrixParams.Add(new MatrixParameter(reader));
+                }
             }
 
             int numTextureParams = reader.ReadInt32();
@@ -858,6 +951,7 @@ namespace AssetStudio
         public string m_TextureName;
         public SerializedTagMap m_Tags;
         public ushort[] m_SerializedKeywordStateMask;
+        public ushort[] m_SerializedDynamicBranchKeywordMask;
 
         public SerializedPass(ObjectReader reader)
         {
@@ -915,6 +1009,11 @@ namespace AssetStudio
             if (version[0] == 2021 && version[1] >= 2) //2021.2 ~2021.x
             {
                 m_SerializedKeywordStateMask = reader.ReadUInt16Array();
+                reader.AlignStream();
+            }
+            if (version[0] > 6000 || (version[0] == 6000 && version[1] >= 7)) //6000.7 and up (6000.7.0a3)
+            {
+                m_SerializedDynamicBranchKeywordMask = reader.ReadUInt16Array();
                 reader.AlignStream();
             }
         }

@@ -80,8 +80,28 @@ namespace AssetStudio
         /// </summary>
         StoresTypeDependencies = 21,
         /// <summary>
-        /// 2020.1 to 2023.x / 6000.x (Unity 6)
+        /// 2020.1 to 6000.4 (and early 6000.5 alphas)
         /// </summary>
-        LargeFilesSupport = 22
+        LargeFilesSupport = 22,
+        /// <summary>
+        /// 6000.5.0a5 to 6000.6: each type tree starts with its hash and size, and may be stored outside the file
+        /// </summary>
+        ExtractedTypeTreeSupport = 23,
+        /// <summary>
+        /// 6000.7.0a6: the type tree header carries its own version
+        /// </summary>
+        IndependentTypeTreeVersion = 24,
+        /// <summary>
+        /// 6000.7.0a6
+        /// </summary>
+        SerializeReferenceRegistryFirst = 25,
+        /// <summary>
+        /// 6000.7.0b2 and up: type trees can share sub-trees
+        /// </summary>
+        SharedSubTreeSupport = 26,
+        /// <summary>
+        /// The newest format this reader knows
+        /// </summary>
+        Latest = SharedSubTreeSupport
     }
 }
