@@ -36,14 +36,21 @@ namespace AssetStudio
             }
         }
 
-        /// <summary>The extension the external data is written with: that of its resource file, .resS or .resource, and .res for any other.</summary>
-        public static string ResourceExtension(string source)
+        /// <summary>
+        /// The extension the external data of a type object is written with: that of its resource file, .resS or
+        /// .resource, and .res for any other. A "cah:/" source without an extension (Unity 6000.6 on) names the
+        /// file as ResourceReader finds it: .resource for audio and video, .resS for the rest.
+        /// </summary>
+        public static string ResourceExtension(string source, ClassIDType type = ClassIDType.UnknownType)
         {
-            var extension = Path.GetExtension(source ?? string.Empty);
+            source ??= string.Empty;
+            var extension = Path.GetExtension(source);
             if (string.Equals(extension, ".resS", StringComparison.OrdinalIgnoreCase))
                 return ".resS";
             if (string.Equals(extension, ".resource", StringComparison.OrdinalIgnoreCase))
                 return ".resource";
+            if (source.StartsWith("cah:/", StringComparison.OrdinalIgnoreCase) && !Path.HasExtension(Path.GetFileName(source)))
+                return type == ClassIDType.AudioClip || type == ClassIDType.VideoClip ? ".resource" : ".resS";
             return ".res";
         }
 
@@ -67,7 +74,7 @@ namespace AssetStudio
             var data = ExternalData(obj, out var source);
             if (data == null)
                 return null;
-            var path = CompanionPath(rawPath, ResourceExtension(source));
+            var path = CompanionPath(rawPath, ResourceExtension(source, obj.type));
             data.WriteData(path);
             return path;
         }

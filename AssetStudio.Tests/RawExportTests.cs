@@ -91,6 +91,19 @@ namespace AssetStudio.Tests
             Assert.Equal(extension, RawExport.ResourceExtension(source));
         }
 
+        // From Unity 6000.6 a source can be "cah:/" and a name without an extension: ResourceReader reads audio and
+        // video from its .resource file and the rest from its .resS file
+        [Theory]
+        [InlineData("cah:/0123abcd", ClassIDType.AudioClip, ".resource")]
+        [InlineData("cah:/0123abcd", ClassIDType.VideoClip, ".resource")]
+        [InlineData("cah:/0123abcd", ClassIDType.Texture2D, ".resS")]
+        [InlineData("cah:/0123abcd.resS", ClassIDType.AudioClip, ".resS")]
+        [InlineData("archive:/CAB-0123/CAB-0123", ClassIDType.Texture2D, ".res")]
+        public void ResourceExtension_OfACahSource_FollowsTheObjectsClass(string source, ClassIDType type, string extension)
+        {
+            Assert.Equal(extension, RawExport.ResourceExtension(source, type));
+        }
+
         [Fact]
         public void CompanionPath_IsTheRawFilesNameWithAnotherExtension()
         {
