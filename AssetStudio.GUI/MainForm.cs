@@ -1025,6 +1025,14 @@ namespace AssetStudio.GUI
             }
         }
 
+        private void listSearchExclude_CheckedChanged(object sender, EventArgs e)
+        {
+            if (!string.IsNullOrEmpty(listSearch.Text))
+            {
+                FilterAssetList();
+            }
+        }
+
         private void assetListView_ColumnClick(object sender, ColumnClickEventArgs e)
         {
             if (sortColumn != e.Column)
@@ -2201,20 +2209,17 @@ namespace AssetStudio.GUI
             }
             if (!string.IsNullOrEmpty(listSearch.Text))
             {
-                try
+                if (TextSearch.TryCreate(listSearch.Text, false, out var search, out var error))
                 {
-                    Regex.Match("", listSearch.Text, RegexOptions.IgnoreCase);
+                    // Name, container and PathID; with Exclude, the assets that match none of them
+                    var exclude = listSearchExclude.Checked;
+                    visibleAssets = visibleAssets.FindAll(x => search.Keeps(exclude, x.Text, x.SubItems[1].Text, x.SubItems[3].Text));
                 }
-                catch (Exception ex)
+                else
                 {
-                    Logger.Error("Invalid Regex.\n" + ex.Message);
+                    Logger.Error("Invalid Regex.\n" + error);
                     listSearch.Text = "";
                 }
-                var regex = new Regex(listSearch.Text, RegexOptions.IgnoreCase);
-                visibleAssets = visibleAssets.FindAll(
-                    x => regex.IsMatch(x.Text) ||
-                    regex.IsMatch(x.SubItems[1].Text) ||
-                    regex.IsMatch(x.SubItems[3].Text));
             }
             assetListView.VirtualListSize = visibleAssets.Count;
             assetListView.EndUpdate();

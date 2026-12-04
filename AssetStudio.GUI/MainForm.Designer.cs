@@ -139,6 +139,8 @@ namespace AssetStudio.GUI
             columnHeaderPathID = new System.Windows.Forms.ColumnHeader();
             columnHeaderSize = new System.Windows.Forms.ColumnHeader();
             listSearch = new System.Windows.Forms.TextBox();
+            listSearchPanel = new System.Windows.Forms.Panel();
+            listSearchExclude = new System.Windows.Forms.CheckBox();
             tabPage3 = new System.Windows.Forms.TabPage();
             classesListView = new System.Windows.Forms.ListView();
             columnHeader1 = new System.Windows.Forms.ColumnHeader();
@@ -208,6 +210,7 @@ namespace AssetStudio.GUI
             tabPage1.SuspendLayout();
             treeSearchPanel.SuspendLayout();
             tabPage2.SuspendLayout();
+            listSearchPanel.SuspendLayout();
             tabPage3.SuspendLayout();
             progressbarPanel.SuspendLayout();
             tabControl2.SuspendLayout();
@@ -968,7 +971,7 @@ namespace AssetStudio.GUI
             // tabPage2
             // 
             tabPage2.Controls.Add(assetListView);
-            tabPage2.Controls.Add(listSearch);
+            tabPage2.Controls.Add(listSearchPanel);
             tabPage2.Location = new System.Drawing.Point(4, 24);
             tabPage2.Name = "tabPage2";
             tabPage2.Size = new System.Drawing.Size(472, 607);
@@ -1020,16 +1023,40 @@ namespace AssetStudio.GUI
             columnHeaderSize.Text = "Size";
             columnHeaderSize.Width = 50;
             // 
+            // listSearchPanel
+            //
+            listSearchPanel.Controls.Add(listSearch);
+            listSearchPanel.Controls.Add(listSearchExclude);
+            listSearchPanel.Dock = System.Windows.Forms.DockStyle.Top;
+            listSearchPanel.Location = new System.Drawing.Point(0, 0);
+            listSearchPanel.Name = "listSearchPanel";
+            listSearchPanel.Size = new System.Drawing.Size(472, 23);
+            listSearchPanel.TabIndex = 0;
+            listSearchPanel.Tag = "surface";
+            //
             // listSearch
-            // 
-            listSearch.Dock = System.Windows.Forms.DockStyle.Top;
+            //
+            listSearch.Dock = System.Windows.Forms.DockStyle.Fill;
             listSearch.ForeColor = System.Drawing.SystemColors.WindowText;
             listSearch.Location = new System.Drawing.Point(0, 0);
             listSearch.Name = "listSearch";
             listSearch.PlaceholderText = "Search";
-            listSearch.Size = new System.Drawing.Size(472, 23);
+            listSearch.Size = new System.Drawing.Size(397, 23);
             listSearch.TabIndex = 0;
             listSearch.KeyPress += listSearch_KeyPress;
+            //
+            // listSearchExclude
+            //
+            listSearchExclude.AutoSize = true;
+            listSearchExclude.Dock = System.Windows.Forms.DockStyle.Right;
+            listSearchExclude.Location = new System.Drawing.Point(397, 0);
+            listSearchExclude.Name = "listSearchExclude";
+            listSearchExclude.Padding = new System.Windows.Forms.Padding(8, 0, 4, 0);
+            listSearchExclude.Size = new System.Drawing.Size(75, 23);
+            listSearchExclude.TabIndex = 1;
+            listSearchExclude.Text = "Exclude";
+            listSearchExclude.UseVisualStyleBackColor = true;
+            listSearchExclude.CheckedChanged += listSearchExclude_CheckedChanged;
             // 
             // tabPage3
             // 
@@ -1611,7 +1638,8 @@ namespace AssetStudio.GUI
             treeSearchPanel.ResumeLayout(false);
             treeSearchPanel.PerformLayout();
             tabPage2.ResumeLayout(false);
-            tabPage2.PerformLayout();
+            listSearchPanel.ResumeLayout(false);
+            listSearchPanel.PerformLayout();
             tabPage3.ResumeLayout(false);
             progressbarPanel.ResumeLayout(false);
             tabControl2.ResumeLayout(false);
@@ -1645,6 +1673,8 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.Panel treeSearchPanel;
         private System.Windows.Forms.CheckBox treeSearchExact;
         private System.Windows.Forms.TextBox listSearch;
+        private System.Windows.Forms.Panel listSearchPanel;
+        private System.Windows.Forms.CheckBox listSearchExclude;
         private System.Windows.Forms.ToolStripMenuItem loadFileToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem loadFolderToolStripMenuItem;
         private System.Windows.Forms.ListView assetListView;

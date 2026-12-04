@@ -49,5 +49,23 @@ namespace AssetStudio
             text ??= string.Empty;
             return regex != null ? regex.IsMatch(text) : string.Equals(text, exact, StringComparison.OrdinalIgnoreCase);
         }
+
+        /// <summary>
+        /// Whether an item whose columns read <paramref name="texts"/> stays in a filtered list: when one of them
+        /// matches, or with <paramref name="exclude"/>, when none does.
+        /// </summary>
+        public bool Keeps(bool exclude, params string[] texts)
+        {
+            var matched = false;
+            foreach (var text in texts)
+            {
+                if (IsMatch(text))
+                {
+                    matched = true;
+                    break;
+                }
+            }
+            return matched != exclude;
+        }
     }
 }

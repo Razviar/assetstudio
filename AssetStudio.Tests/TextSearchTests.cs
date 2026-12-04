@@ -3,7 +3,7 @@ using Xunit;
 
 namespace AssetStudio.Tests
 {
-    // The GUI's search boxes: Scene Hierarchy search (regex or exact name)
+    // The GUI's search boxes: Scene Hierarchy search (regex or exact name) and the Asset List filter (with Exclude)
     public class TextSearchTests
     {
         private static TextSearch Create(string pattern, bool exact = false)
@@ -50,6 +50,38 @@ namespace AssetStudio.Tests
             Assert.False(TextSearch.TryCreate("Hero [", false, out var search, out var error));
             Assert.Null(search);
             Assert.False(string.IsNullOrEmpty(error));
+        }
+
+        [Fact]
+        public void TheAssetListFilter_KeepsAnAssetWhenAnyColumnMatches()
+        {
+            var search = Create("ui/");
+
+            // Name, container, PathID
+            Assert.True(search.Keeps(false, "button", "assets/ui/button.png", "12"));
+            Assert.True(search.Keeps(false, "ui/atlas", "", "13"));
+            Assert.False(search.Keeps(false, "hero", "assets/chars/hero.png", "14"));
+        }
+
+        [Fact]
+        public void WithExclude_TheFilterKeepsOnlyAssetsNoColumnMatches()
+        {
+            var search = Create("ui/");
+
+            Assert.False(search.Keeps(true, "button", "assets/ui/button.png", "12"));
+            Assert.False(search.Keeps(true, "ui/atlas", "", "13"));
+            Assert.True(search.Keeps(true, "hero", "assets/chars/hero.png", "14"));
+            // A match at the start of a column counts too
+            Assert.False(Create("^hero").Keeps(true, "Hero", "", "15"));
+        }
+
+        [Fact]
+        public void APathIDSearch_CanLeaveOutOneAsset()
+        {
+            var search = Create("^42$");
+
+            Assert.False(search.Keeps(true, "a", "", "42"));
+            Assert.True(search.Keeps(true, "a", "", "420"));
         }
 
         [Fact]

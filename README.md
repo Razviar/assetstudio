@@ -42,6 +42,7 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 - `--raw_byte_array` (CLI) and **Raw: MonoBehaviour bytes** in **Options → Export options** (GUI): a raw export also writes a MonoBehaviour's first field, when it is a byte array (a script that keeps a table or a blob as `byte[]`), next to its `.dat` as `name.bytes`. With a type tree the field must be an array of bytes; without one (common in IL2CPP games) the four bytes after the name are taken as its length when an array that long fits, so a script that starts with something else can come out as a few bytes of its data. Off by default; the `.dat` files are the same either way.
 - **Options → Show dump as a tree** shows the Dump tab as a tree of fields with their names, types and values, and names what each PPtr points to. Large arrays open a thousand elements at a time. Right-click a line to copy it, its name or its value, or to go back to the text dump.
 - Scene Hierarchy has a right-click menu: **Related assets** jumps to the object's components and meshes in the Asset List, **Select all**, **Select children** and **Clear selection** set the check boxes, the selected objects export split or merged, and the tree expands or collapses at once. **Exact name** next to the search box finds nodes named exactly as typed, any case, instead of by regex.
+- **Exclude** next to the Asset List search box turns the search around: the assets it matches by name, container or PathID are hidden and the rest are shown.
 
 **2.6.2**
 
