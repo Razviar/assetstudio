@@ -110,6 +110,7 @@ namespace AssetStudio.GUI
             enableResolveDependencies.Checked = Properties.Settings.Default.enableResolveDependencies;
             allowDuplicates.Checked = Properties.Settings.Default.allowDuplicates;
             overwriteExisting.Checked = Properties.Settings.Default.overwriteExisting;
+            dropAlpha.Checked = Properties.Settings.Default.dropAlpha;
             skipContainer.Checked = Properties.Settings.Default.skipContainer;
             assetsManager.ResolveDependencies = enableResolveDependencies.Checked;
             SkipContainer = Properties.Settings.Default.skipContainer;
@@ -2301,6 +2302,11 @@ namespace AssetStudio.GUI
         private void overwriteExisting_CheckedChanged(object sender, EventArgs e)
         {
             Properties.Settings.Default.overwriteExisting = overwriteExisting.Checked;
+            Properties.Settings.Default.Save();
+        }
+        private void dropAlpha_CheckedChanged(object sender, EventArgs e)
+        {
+            Properties.Settings.Default.dropAlpha = dropAlpha.Checked;
             Properties.Settings.Default.Save();
         }
         private void skipContainer_CheckedChanged(object sender, EventArgs e)

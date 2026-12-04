@@ -41,6 +41,7 @@ namespace AssetStudio.CLI
                 optionsBinder.DummyDllFolder,
                 optionsBinder.AllowDuplicates,
                 optionsBinder.Overwrite,
+                optionsBinder.DropAlpha,
                 optionsBinder.Input,
                 optionsBinder.Output
             };
@@ -71,6 +72,7 @@ namespace AssetStudio.CLI
         public DirectoryInfo DummyDllFolder { get; set; }
         public bool AllowDuplicates { get; set; }
         public bool Overwrite { get; set; }
+        public bool DropAlpha { get; set; }
         public FileInfo Input { get; set; }
         public DirectoryInfo Output { get; set; }
     }
@@ -96,6 +98,7 @@ namespace AssetStudio.CLI
         public readonly Option<DirectoryInfo> DummyDllFolder;
         public readonly Option<bool> AllowDuplicates;
         public readonly Option<bool> Overwrite;
+        public readonly Option<bool> DropAlpha;
         public readonly Argument<FileInfo> Input;
         public readonly Argument<DirectoryInfo> Output;
 
@@ -121,6 +124,7 @@ namespace AssetStudio.CLI
             DummyDllFolder = new Option<DirectoryInfo>("--dummy_dlls", "Specify DummyDll path.").LegalFilePathsOnly();
             AllowDuplicates = new Option<bool>("--allow_duplicates", "Export assets that share a name as \"name (n)\" instead of skipping them (also the allowDuplicates setting in the config).");
             Overwrite = new Option<bool>("--overwrite", "Replace files an earlier export left in the output folder instead of skipping those assets. Assets of this run never replace one another.");
+            DropAlpha = new Option<bool>("--drop_alpha", "Write Texture2D and Sprite images without their alpha channel, every pixel opaque. For textures whose alpha is a mask for a shader rather than transparency: the image then shows the colour stored under it, as a Jpeg does.");
             Input = new Argument<FileInfo>("input_path", "Input file/folder.").LegalFilePathsOnly();
             Output = new Argument<DirectoryInfo>("output_path", "Output folder.").LegalFilePathsOnly();
 
@@ -295,6 +299,7 @@ namespace AssetStudio.CLI
             DummyDllFolder = bindingContext.ParseResult.GetValueForOption(DummyDllFolder),
             AllowDuplicates = bindingContext.ParseResult.GetValueForOption(AllowDuplicates),
             Overwrite = bindingContext.ParseResult.GetValueForOption(Overwrite),
+            DropAlpha = bindingContext.ParseResult.GetValueForOption(DropAlpha),
             Input = bindingContext.ParseResult.GetValueForArgument(Input),
             Output = bindingContext.ParseResult.GetValueForArgument(Output)
         };

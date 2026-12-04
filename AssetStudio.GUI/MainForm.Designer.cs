@@ -53,6 +53,7 @@ namespace AssetStudio.GUI
             enableResolveDependencies = new System.Windows.Forms.ToolStripMenuItem();
             allowDuplicates = new System.Windows.Forms.ToolStripMenuItem();
             overwriteExisting = new System.Windows.Forms.ToolStripMenuItem();
+            dropAlpha = new System.Windows.Forms.ToolStripMenuItem();
             skipContainer = new System.Windows.Forms.ToolStripMenuItem();
             toolStripSeparator12 = new System.Windows.Forms.ToolStripSeparator();
             toolStripMenuItem14 = new System.Windows.Forms.ToolStripMenuItem();
@@ -267,7 +268,7 @@ namespace AssetStudio.GUI
             // 
             // optionsToolStripMenuItem
             // 
-            optionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { displayAll, toolStripSeparator10, enablePreview, enableModelPreview, modelsOnly, toolStripSeparator11, displayInfo, enableResolveDependencies, allowDuplicates, overwriteExisting, skipContainer, toolStripSeparator12, toolStripMenuItem14, specifyUnityCNKey, toolStripSeparator13, toolStripMenuItem18, toolStripMenuItem19, showExpOpt });
+            optionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { displayAll, toolStripSeparator10, enablePreview, enableModelPreview, modelsOnly, toolStripSeparator11, displayInfo, enableResolveDependencies, allowDuplicates, overwriteExisting, dropAlpha, skipContainer, toolStripSeparator12, toolStripMenuItem14, specifyUnityCNKey, toolStripSeparator13, toolStripMenuItem18, toolStripMenuItem19, showExpOpt });
             optionsToolStripMenuItem.Name = "optionsToolStripMenuItem";
             optionsToolStripMenuItem.Size = new System.Drawing.Size(61, 20);
             optionsToolStripMenuItem.Text = "Options";
@@ -357,6 +358,15 @@ namespace AssetStudio.GUI
             overwriteExisting.Text = "Overwrite existing files";
             overwriteExisting.ToolTipText = "Toggle the behaviour of exporting assets.\r\nEnable to replace files an earlier export left in the output folder.\r\nAssets of the same export never replace one another.";
             overwriteExisting.CheckedChanged += overwriteExisting_CheckedChanged;
+            // 
+            // dropAlpha
+            // 
+            dropAlpha.CheckOnClick = true;
+            dropAlpha.Name = "dropAlpha";
+            dropAlpha.Size = new System.Drawing.Size(225, 22);
+            dropAlpha.Text = "Export images without alpha";
+            dropAlpha.ToolTipText = "Toggle the behaviour of exporting Texture2D and Sprite images.\r\nEnable to write them opaque, without their alpha channel.\r\nFor textures whose alpha is a mask for a shader rather than transparency.";
+            dropAlpha.CheckedChanged += dropAlpha_CheckedChanged;
             // 
             // skipContainer
             // 
@@ -1578,6 +1588,7 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.ToolStripMenuItem loadCABMapToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem allowDuplicates;
         private System.Windows.Forms.ToolStripMenuItem overwriteExisting;
+        private System.Windows.Forms.ToolStripMenuItem dropAlpha;
     }
 }
 
