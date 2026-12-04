@@ -24,7 +24,7 @@ namespace AssetStudio.CLI
                 {
                     using (var file = File.Create(exportFullPath))
                     {
-                        image.WriteToStream(file, type);
+                        image.WriteToStream(file, type, Studio.DropAlpha);
                     }
                     return true;
                 }
@@ -281,7 +281,7 @@ namespace AssetStudio.CLI
                 {
                     using (var file = File.Create(exportFullPath))
                     {
-                        image.WriteToStream(file, type);
+                        image.WriteToStream(file, type, Studio.DropAlpha);
                     }
                     return true;
                 }

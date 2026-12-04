@@ -52,6 +52,7 @@ namespace AssetStudio.CLI
                 Studio.Game = game;
                 Studio.AllowDuplicates = o.AllowDuplicates || Settings.Default.allowDuplicates;
                 Studio.OverwriteExisting = o.Overwrite;
+                Studio.DropAlpha = o.DropAlpha;
                 ExportPaths.Reset();
                 Logger.Default = new ConsoleLogger();
                 Logger.Flags = o.LoggerFlags.Aggregate(LoggerEvent.None, (e, x) => e | x);

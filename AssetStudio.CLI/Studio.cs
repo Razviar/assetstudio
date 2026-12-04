@@ -31,6 +31,8 @@ namespace AssetStudio.CLI
         // From --allow_duplicates (or the allowDuplicates setting) and --overwrite: see ExportPaths.TryReserve
         public static bool AllowDuplicates = false;
         public static bool OverwriteExisting = false;
+        // From --drop_alpha: see ImageExtensions.WriteToStream
+        public static bool DropAlpha = false;
         public static AssetsManager assetsManager = new AssetsManager() { ResolveDependencies = false };
         public static AssemblyLoader assemblyLoader = new AssemblyLoader();
         public static List<AssetItem> exportableAssets = new List<AssetItem>();

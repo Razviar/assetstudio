@@ -6,6 +6,10 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 
 ## What's new
 
+**Next release** (on `main`)
+
+- `--drop_alpha` (CLI) and **Export images without alpha** (GUI Options menu) write Texture2D and Sprite images opaque, without their alpha channel. Some games keep the colour under a fully transparent alpha and use the alpha as a mask for a shader, as Marvel Snap does in its card backgrounds. Their PNGs looked blank or black, and only a JPEG showed the art.
+
 **2.6.1**
 
 - Sprites with an empty texture rect, such as diced sprites, are drawn from their mesh. Before, they were skipped with a warning, and the GUI preview showed nothing ([#1](https://github.com/Razviar/assetstudio/issues/1)).
@@ -95,6 +99,7 @@ With the default export type (`Convert`):
   - the 8- to 32-bit-per-channel formats, including RG32, RGB48, RGBA64 and the `*_SIGNED` formats.
 - A signed value s is written as s + 128, so 0 becomes mid-grey.
 - Switch textures are unswizzled. Textures swizzled for other consoles are not.
+- PNG, BMP and TGA keep the alpha channel. Some games use a texture's alpha as a mask for a shader rather than as transparency. The colour under alpha 0 is still in the file, but most viewers show those pixels as empty or black. `--drop_alpha` (CLI) or **Options → Export images without alpha** (GUI) writes the image opaque: it looks the way a JPEG shows it, without the JPEG's loss. In the GUI preview, Ctrl+A turns the alpha channel off and on. Textures written with exported models always keep their alpha.
 - A sprite is cut from its texture by its texture rect. A sprite whose texture rect is empty is drawn from its mesh instead: each triangle takes the pixels its UVs point at. Diced sprites (for example Naninovel's SpriteDicing, whose texture is a jumble of square tiles) come out whole this way.
 
 ### Shaders
@@ -136,6 +141,9 @@ AssetStudio.CLI.exe "D:\Game\StreamingAssets" "D:\Out" --game Normal --types Tex
 
 # Export again into the same folder, replacing the files of the last export
 AssetStudio.CLI.exe "D:\Game\aa" "D:\Out" --game Normal --types Texture2D --overwrite
+
+# Textures whose alpha is a mask for a shader: write them opaque
+AssetStudio.CLI.exe "D:\Game\aa" "D:\Out" --game Normal --types Texture2D --drop_alpha
 
 # A game whose files say 0.0.0: give the Unity version
 AssetStudio.CLI.exe "D:\Game\aa" "D:\Out" --game Normal --unity_version 6000.0.58f2 --types Sprite Texture2D
@@ -185,6 +193,7 @@ Options:
   --dummy_dlls <dummy_dlls>                              Specify DummyDll path.
   --allow_duplicates                                     Export assets that share a name as "name (n)" instead of skipping them (also the allowDuplicates setting in the config).
   --overwrite                                            Replace files an earlier export left in the output folder instead of skipping those assets. Assets of this run never replace one another.
+  --drop_alpha                                           Write Texture2D and Sprite images without their alpha channel, every pixel opaque. For textures whose alpha is a mask for a shader rather than transparency: the image then shows the colour stored under it, as a Jpeg does.
   --version                                              Show version information
   -?, -h, --help                                         Show help and usage information
 ```
