@@ -47,6 +47,7 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 - Shader export no longer crashes the program (exit code 139) on a DX11 program the HLSL decompiler cannot read: the disassembler it falls back to was given a wrong address. Such programs are now disassembled. A program's DXBC container is checked before native code reads it, and one that is broken is written as a comment.
 - A sprite whose alpha Unity keeps in a second texture (ETC1 split alpha) takes its alpha from it, so it exports transparent instead of opaque. `--no_alpha_mask` (CLI) or unticking **Apply sprite alpha masks** in **Options → Export options** (GUI) exports it as before. Other sprites are unchanged.
 - `--keep_sprite_size` (CLI) and **Keep original sprite sizes** in **Options → Export options** (GUI) export each sprite at the size of its own rect, with the transparent border Unity trimmed off when it packed the sprite put back. Off by default.
+- `--unpack_normal_maps` (CLI) and **Unpack normal maps** in **Options → Export options** (GUI) export Texture2D normal maps that Unity stores packed (DXT5nm or BC5, x and y only) as ordinary normal maps, with z rebuilt in blue and alpha opaque. Off by default.
 
 **2.6.2**
 
@@ -260,6 +261,7 @@ Options:
   --raw_byte_array                                       With --export_type Raw, also write a MonoBehaviour's first field, when it is a byte array, next to its .dat as name.bytes. A file without type trees does not say what that field is: the four bytes after the name are taken as the array's length.
   --no_alpha_mask                                        Export sprites without their alpha texture. A sprite whose alpha Unity keeps in a second texture (ETC1 split alpha) otherwise takes its alpha from it; other sprites are the same either way.
   --keep_sprite_size                                     Export each sprite at the size of its own rect, with the transparent border Unity trimmed off when it packed the sprite put back, instead of the trimmed part only.
+  --unpack_normal_maps                                   Export Texture2D normal maps that Unity stores packed (DXT5nm or BC5, x and y only) as ordinary normal maps: x in red, y in green, z rebuilt in blue, alpha opaque. Other textures are the same either way.
   --max_export_tasks <count>                             How many assets are exported at once. 0 uses one per CPU core. [default: 0]
   --extract                                              Only unpack the input's bundles (and web, blk and block files) into the output folder, each into a <file>_unpacked folder of its inner files. Nothing is exported, and the filters do not apply.
   --version                                              Show version information

@@ -42,7 +42,7 @@ namespace AssetStudio.Tests
                 binder.NameFilter, binder.ContainerFilter, binder.ExcludeNameFilter, binder.ExcludeContainerFilter,
                 binder.PathIDFilter, binder.GroupAssetsType, binder.StripPrefix, binder.FileNameFormat,
                 binder.MaxExportTasks, binder.Extract, binder.GameName, binder.Input, binder.Output,
-                binder.DropAlpha, binder.NoAlphaMask, binder.KeepSpriteSize
+                binder.DropAlpha, binder.NoAlphaMask, binder.KeepSpriteSize, binder.UnpackNormalMaps
             };
             return (binder, command.Parse(new[] { "in", "out", "--game", "Normal" }.Concat(options).ToArray()));
         }
@@ -140,6 +140,7 @@ namespace AssetStudio.Tests
             // Sprite alpha masks are applied unless --no_alpha_mask is given
             Assert.False(result.GetValueForOption(binder.NoAlphaMask));
             Assert.False(result.GetValueForOption(binder.KeepSpriteSize));
+            Assert.False(result.GetValueForOption(binder.UnpackNormalMaps));
         }
 
         [Fact]
@@ -156,6 +157,14 @@ namespace AssetStudio.Tests
             var (binder, result) = Parse("--keep_sprite_size");
             Assert.Empty(result.Errors);
             Assert.True(result.GetValueForOption(binder.KeepSpriteSize));
+        }
+
+        [Fact]
+        public void UnpackNormalMaps_IsAFlag()
+        {
+            var (binder, result) = Parse("--unpack_normal_maps");
+            Assert.Empty(result.Errors);
+            Assert.True(result.GetValueForOption(binder.UnpackNormalMaps));
         }
 
         [Fact]

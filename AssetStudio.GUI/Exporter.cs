@@ -17,7 +17,7 @@ namespace AssetStudio.GUI
                 var type = Properties.Settings.Default.convertType;
                 if (!TryExportFile(exportPath, item, "." + type.ToString().ToLower(), out var exportFullPath))
                     return false;
-                var image = m_Texture2D.ConvertToImage(true);
+                var image = m_Texture2D.ConvertToImage(true, Properties.Settings.Default.unpackNormalMaps);
                 if (image == null)
                     return false;
                 using (image)

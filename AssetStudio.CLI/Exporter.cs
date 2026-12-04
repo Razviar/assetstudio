@@ -17,7 +17,7 @@ namespace AssetStudio.CLI
                 var type = imageFormat;
                 if (!TryExportFile(exportPath, item, "." + type.ToString().ToLower(), out var exportFullPath))
                     return false;
-                var image = m_Texture2D.ConvertToImage(true);
+                var image = m_Texture2D.ConvertToImage(true, Studio.UnpackNormalMaps);
                 if (image == null)
                     return false;
                 using (image)

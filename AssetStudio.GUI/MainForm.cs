@@ -1205,7 +1205,7 @@ namespace AssetStudio.GUI
 
         private void PreviewTexture2D(AssetItem assetItem, Texture2D m_Texture2D)
         {
-            var image = m_Texture2D.ConvertToImage(true);
+            var image = m_Texture2D.ConvertToImage(true, Properties.Settings.Default.unpackNormalMaps);
             if (image != null)
             {
                 var bitmap = new DirectBitmap(image.ConvertToBytes(), m_Texture2D.m_Width, m_Texture2D.m_Height);
