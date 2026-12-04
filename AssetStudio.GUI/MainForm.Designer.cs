@@ -51,9 +51,6 @@ namespace AssetStudio.GUI
             toolStripSeparator11 = new System.Windows.Forms.ToolStripSeparator();
             displayInfo = new System.Windows.Forms.ToolStripMenuItem();
             enableResolveDependencies = new System.Windows.Forms.ToolStripMenuItem();
-            allowDuplicates = new System.Windows.Forms.ToolStripMenuItem();
-            overwriteExisting = new System.Windows.Forms.ToolStripMenuItem();
-            dropAlpha = new System.Windows.Forms.ToolStripMenuItem();
             skipContainer = new System.Windows.Forms.ToolStripMenuItem();
             toolStripSeparator12 = new System.Windows.Forms.ToolStripSeparator();
             toolStripMenuItem14 = new System.Windows.Forms.ToolStripMenuItem();
@@ -127,7 +124,7 @@ namespace AssetStudio.GUI
             assetMapToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             toolStripSeparator5 = new System.Windows.Forms.ToolStripSeparator();
             splitContainer1 = new System.Windows.Forms.SplitContainer();
-            tabControl1 = new System.Windows.Forms.TabControl();
+            tabControl1 = new AssetStudio.GUI.Theming.FlatTabControl();
             tabPage1 = new System.Windows.Forms.TabPage();
             sceneTreeView = new GOHierarchy();
             treeSearch = new System.Windows.Forms.TextBox();
@@ -144,10 +141,10 @@ namespace AssetStudio.GUI
             columnHeader1 = new System.Windows.Forms.ColumnHeader();
             columnHeader2 = new System.Windows.Forms.ColumnHeader();
             progressbarPanel = new System.Windows.Forms.Panel();
-            progressBar1 = new System.Windows.Forms.ProgressBar();
-            tabControl2 = new System.Windows.Forms.TabControl();
+            progressBar1 = new AssetStudio.GUI.Theming.FlatProgressBar();
+            tabControl2 = new AssetStudio.GUI.Theming.FlatTabControl();
             tabPage4 = new System.Windows.Forms.TabPage();
-            previewPanel = new System.Windows.Forms.Panel();
+            previewPanel = new AssetStudio.GUI.Theming.PreviewPanel();
             assetInfoLabel = new System.Windows.Forms.Label();
             FMODpanel = new System.Windows.Forms.Panel();
             FMODcopyright = new System.Windows.Forms.Label();
@@ -268,7 +265,7 @@ namespace AssetStudio.GUI
             // 
             // optionsToolStripMenuItem
             // 
-            optionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { displayAll, toolStripSeparator10, enablePreview, enableModelPreview, modelsOnly, toolStripSeparator11, displayInfo, enableResolveDependencies, allowDuplicates, overwriteExisting, dropAlpha, skipContainer, toolStripSeparator12, toolStripMenuItem14, specifyUnityCNKey, toolStripSeparator13, toolStripMenuItem18, toolStripMenuItem19, showExpOpt });
+            optionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { displayAll, toolStripSeparator10, enablePreview, enableModelPreview, modelsOnly, toolStripSeparator11, displayInfo, enableResolveDependencies, skipContainer, toolStripSeparator12, toolStripMenuItem14, specifyUnityCNKey, toolStripSeparator13, toolStripMenuItem18, toolStripMenuItem19, showExpOpt });
             optionsToolStripMenuItem.Name = "optionsToolStripMenuItem";
             optionsToolStripMenuItem.Size = new System.Drawing.Size(61, 20);
             optionsToolStripMenuItem.Text = "Options";
@@ -340,33 +337,6 @@ namespace AssetStudio.GUI
             enableResolveDependencies.Text = "Enable resolve dependencies";
             enableResolveDependencies.ToolTipText = "Toggle the behaviour of loading assets.\r\nDisable to load file(s) without its dependencies.";
             enableResolveDependencies.CheckedChanged += enableResolveDependencies_CheckedChanged;
-            // 
-            // allowDuplicates
-            // 
-            allowDuplicates.CheckOnClick = true;
-            allowDuplicates.Name = "allowDuplicates";
-            allowDuplicates.Size = new System.Drawing.Size(225, 22);
-            allowDuplicates.Text = "Allow duplicates";
-            allowDuplicates.ToolTipText = "Toggle the behaviour of exporting assets.\r\nEnable to allow assets with duplicate names to be exported.";
-            allowDuplicates.CheckedChanged += allowDuplicates_CheckedChanged;
-            // 
-            // overwriteExisting
-            // 
-            overwriteExisting.CheckOnClick = true;
-            overwriteExisting.Name = "overwriteExisting";
-            overwriteExisting.Size = new System.Drawing.Size(225, 22);
-            overwriteExisting.Text = "Overwrite existing files";
-            overwriteExisting.ToolTipText = "Toggle the behaviour of exporting assets.\r\nEnable to replace files an earlier export left in the output folder.\r\nAssets of the same export never replace one another.";
-            overwriteExisting.CheckedChanged += overwriteExisting_CheckedChanged;
-            // 
-            // dropAlpha
-            // 
-            dropAlpha.CheckOnClick = true;
-            dropAlpha.Name = "dropAlpha";
-            dropAlpha.Size = new System.Drawing.Size(225, 22);
-            dropAlpha.Text = "Export images without alpha";
-            dropAlpha.ToolTipText = "Toggle the behaviour of exporting Texture2D and Sprite images.\r\nEnable to write them opaque, without their alpha channel.\r\nFor textures whose alpha is a mask for a shader rather than transparency.";
-            dropAlpha.CheckedChanged += dropAlpha_CheckedChanged;
             // 
             // skipContainer
             // 
@@ -1079,7 +1049,6 @@ namespace AssetStudio.GUI
             // previewPanel
             // 
             previewPanel.BackColor = System.Drawing.SystemColors.ControlDark;
-            previewPanel.BackgroundImage = Properties.Resources.preview;
             previewPanel.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Center;
             previewPanel.Controls.Add(assetInfoLabel);
             previewPanel.Controls.Add(FMODpanel);
@@ -1099,7 +1068,9 @@ namespace AssetStudio.GUI
             assetInfoLabel.AutoSize = true;
             assetInfoLabel.BackColor = System.Drawing.Color.Transparent;
             assetInfoLabel.ForeColor = System.Drawing.SystemColors.ControlLightLight;
-            assetInfoLabel.Location = new System.Drawing.Point(4, 7);
+            assetInfoLabel.Location = new System.Drawing.Point(8, 8);
+            assetInfoLabel.Padding = new System.Windows.Forms.Padding(6, 4, 6, 4);
+            assetInfoLabel.Tag = "overlay";
             assetInfoLabel.Name = "assetInfoLabel";
             assetInfoLabel.Size = new System.Drawing.Size(0, 15);
             assetInfoLabel.TabIndex = 0;
@@ -1118,6 +1089,7 @@ namespace AssetStudio.GUI
             FMODpanel.Controls.Add(FMODpauseButton);
             FMODpanel.Controls.Add(FMODplayButton);
             FMODpanel.Dock = System.Windows.Forms.DockStyle.Fill;
+            FMODpanel.Tag = "surface";
             FMODpanel.Location = new System.Drawing.Point(0, 0);
             FMODpanel.Name = "FMODpanel";
             FMODpanel.Size = new System.Drawing.Size(768, 605);
@@ -1398,6 +1370,8 @@ namespace AssetStudio.GUI
             // MainForm
             // 
             AllowDrop = true;
+            AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
+            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             ClientSize = new System.Drawing.Size(1264, 681);
             Controls.Add(splitContainer1);
             Controls.Add(menuStrip1);
@@ -1447,7 +1421,7 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.MenuStrip menuStrip1;
         private System.Windows.Forms.ToolStripMenuItem fileToolStripMenuItem;
         private System.Windows.Forms.SplitContainer splitContainer1;
-        private System.Windows.Forms.TabControl tabControl1;
+        private AssetStudio.GUI.Theming.FlatTabControl tabControl1;
         private System.Windows.Forms.TabPage tabPage1;
         private System.Windows.Forms.TabPage tabPage2;
         private System.Windows.Forms.TextBox treeSearch;
@@ -1461,8 +1435,8 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.ToolStripMenuItem exportToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exportAllAssetsMenuItem;
         private System.Windows.Forms.ToolStripMenuItem exportSelectedAssetsMenuItem;
-        private System.Windows.Forms.Panel previewPanel;
-        private System.Windows.Forms.ProgressBar progressBar1;
+        private AssetStudio.GUI.Theming.PreviewPanel previewPanel;
+        private AssetStudio.GUI.Theming.FlatProgressBar progressBar1;
         private System.Windows.Forms.StatusStrip statusStrip1;
         private System.Windows.Forms.ToolStripStatusLabel toolStripStatusLabel1;
         private System.Windows.Forms.ToolStripStatusLabel statusLabelAssetCount;
@@ -1529,7 +1503,7 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.ColumnHeader columnHeaderContainer;
         private System.Windows.Forms.ColumnHeader columnHeaderPathID;
         private System.Windows.Forms.ToolStripMenuItem copyToolStripMenuItem;
-        private System.Windows.Forms.TabControl tabControl2;
+        private AssetStudio.GUI.Theming.FlatTabControl tabControl2;
         private System.Windows.Forms.TabPage tabPage4;
         private System.Windows.Forms.TabPage tabPage5;
         private System.Windows.Forms.TextBox dumpTextBox;
@@ -1586,9 +1560,6 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.ToolStripMenuItem sceneHierarchy;
         private System.Windows.Forms.ToolStripMenuItem assetMapTypeMenuItem;
         private System.Windows.Forms.ToolStripMenuItem loadCABMapToolStripMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem allowDuplicates;
-        private System.Windows.Forms.ToolStripMenuItem overwriteExisting;
-        private System.Windows.Forms.ToolStripMenuItem dropAlpha;
     }
 }
 

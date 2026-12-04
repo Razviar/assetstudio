@@ -18,6 +18,7 @@ namespace AssetStudio.GUI
         public ExportOptions()
         {
             InitializeComponent();
+            Theming.Theme.Apply(this);
             assetGroupOptions.SelectedIndex = Properties.Settings.Default.assetGroupOption;
             restoreExtensionName.Checked = Properties.Settings.Default.restoreExtensionName;
             converttexture.Checked = Properties.Settings.Default.convertTexture;
@@ -48,6 +49,9 @@ namespace AssetStudio.GUI
             encrypted.Checked = Properties.Settings.Default.encrypted;
             key.Value = Properties.Settings.Default.key;
             minimalAssetMap.Checked = Properties.Settings.Default.minimalAssetMap;
+            dropAlpha.Checked = Properties.Settings.Default.dropAlpha;
+            allowDuplicates.Checked = Properties.Settings.Default.allowDuplicates;
+            overwriteExisting.Checked = Properties.Settings.Default.overwriteExisting;
             types = JsonConvert.DeserializeObject<Dictionary<ClassIDType, (bool, bool)>>(Properties.Settings.Default.types);
             uvs = JsonConvert.DeserializeObject<Dictionary<string, (bool, int)>>(Properties.Settings.Default.uvs);
 
@@ -99,6 +103,9 @@ namespace AssetStudio.GUI
             Properties.Settings.Default.encrypted = encrypted.Checked;
             Properties.Settings.Default.key = (byte)key.Value;
             Properties.Settings.Default.minimalAssetMap = minimalAssetMap.Checked;
+            Properties.Settings.Default.dropAlpha = dropAlpha.Checked;
+            Properties.Settings.Default.allowDuplicates = allowDuplicates.Checked;
+            Properties.Settings.Default.overwriteExisting = overwriteExisting.Checked;
             Properties.Settings.Default.types = JsonConvert.SerializeObject(types);
             Properties.Settings.Default.uvs = JsonConvert.SerializeObject(uvs);
             Properties.Settings.Default.texs = JsonConvert.SerializeObject(texs);

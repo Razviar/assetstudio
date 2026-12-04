@@ -11,6 +11,7 @@ namespace AssetStudio.GUI
         public UnityCNForm()
         {
             InitializeComponent();
+            Theming.Theme.Apply(this);
 
             var keys = UnityCNManager.GetEntries();
 

@@ -6,6 +6,12 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 
 ## What's new
 
+**Next release**
+
+- The GUI has a new look, light or dark: **Options → Theme** follows Windows or picks one. Lists, menus, tabs and dialogs are redrawn flat, the preview shows transparency over a checkerboard, and the layout scales with high-DPI displays.
+- **Export images without alpha**, **Allow duplicate names** and **Overwrite existing files** moved from the Options menu into **Options → Export options**, under Output, next to the other export settings.
+- Files and folders given to `AssetStudio.GUI.exe` on the command line are loaded at start, and the title bar shows the version.
+
 **2.6.2**
 
 - `--drop_alpha` (CLI) and **Export images without alpha** (GUI Options menu) write Texture2D and Sprite images opaque, without their alpha channel. Some games keep the colour under a fully transparent alpha and use the alpha as a mask for a shader, as Marvel Snap does in its card backgrounds. Their PNGs looked blank or black, and only a JPEG showed the art.
@@ -99,7 +105,7 @@ With the default export type (`Convert`):
   - the 8- to 32-bit-per-channel formats, including RG32, RGB48, RGBA64 and the `*_SIGNED` formats.
 - A signed value s is written as s + 128, so 0 becomes mid-grey.
 - Switch textures are unswizzled. Textures swizzled for other consoles are not.
-- PNG, BMP and TGA keep the alpha channel. Some games use a texture's alpha as a mask for a shader rather than as transparency. The colour under alpha 0 is still in the file, but most viewers show those pixels as empty or black. `--drop_alpha` (CLI) or **Options → Export images without alpha** (GUI) writes the image opaque: it looks the way a JPEG shows it, without the JPEG's loss. In the GUI preview, Ctrl+A turns the alpha channel off and on. Textures written with exported models always keep their alpha.
+- PNG, BMP and TGA keep the alpha channel. Some games use a texture's alpha as a mask for a shader rather than as transparency. The colour under alpha 0 is still in the file, but most viewers show those pixels as empty or black. `--drop_alpha` (CLI) or **Export images without alpha** in **Options → Export options** (GUI) writes the image opaque: it looks the way a JPEG shows it, without the JPEG's loss. In the GUI preview, Ctrl+A turns the alpha channel off and on. Textures written with exported models always keep their alpha.
 - A sprite is cut from its texture by its texture rect. A sprite whose texture rect is empty is drawn from its mesh instead: each triangle takes the pixels its UVs point at. Diced sprites (for example Naninovel's SpriteDicing, whose texture is a jumble of square tiles) come out whole this way.
 
 ### Shaders
@@ -123,8 +129,8 @@ With the default export type (`Convert`):
 
 ### File names
 
-- When several assets share a name, only the first is exported. With **Allow duplicates** (GUI Options menu) or `--allow_duplicates` (CLI), the others are exported as `name (1)`, `name (2)`... in the same order on every run.
-- A file already in the output folder is kept and its asset skipped. With **Overwrite existing files** (GUI Options menu) or `--overwrite` (CLI), files an earlier export left are replaced. Assets of the same export still never replace one another.
+- When several assets share a name, only the first is exported. With **Allow duplicate names** (GUI, Options → Export options) or `--allow_duplicates` (CLI), the others are exported as `name (1)`, `name (2)`... in the same order on every run.
+- A file already in the output folder is kept and its asset skipped. With **Overwrite existing files** (GUI, Options → Export options) or `--overwrite` (CLI), files an earlier export left are replaced. Assets of the same export still never replace one another.
 - The line after an export says how many assets were skipped for each reason: a name taken by another asset, a file already there, or nothing to export (or an error, which the log shows).
 
 ---
