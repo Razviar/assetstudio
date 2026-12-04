@@ -6,7 +6,7 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 
 ## What's new
 
-**Next release** (on `main`)
+**2.6.2**
 
 - `--drop_alpha` (CLI) and **Export images without alpha** (GUI Options menu) write Texture2D and Sprite images opaque, without their alpha channel. Some games keep the colour under a fully transparent alpha and use the alpha as a mask for a shader, as Marvel Snap does in its card backgrounds. Their PNGs looked blank or black, and only a JPEG showed the art.
 
