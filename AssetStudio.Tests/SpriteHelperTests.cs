@@ -156,6 +156,30 @@ namespace AssetStudio.Tests
             return sprite;
         }
 
+        private static SpriteAtlasData AtlasData(SerializedFile file, long texturePathId, Rectf textureRect)
+        {
+            var data = (SpriteAtlasData)RuntimeHelpers.GetUninitializedObject(typeof(SpriteAtlasData));
+            data.texture = Pointer<Texture2D>(file, texturePathId);
+            data.alphaTexture = new PPtr<Texture2D>(0, 0, file);
+            data.textureRect = textureRect;
+            data.textureRectOffset = Vector2.Zero;
+            data.downscaleMultiplier = 1f;
+            data.settingsRaw = Settings(SpritePackingMode.Tight, SpriteMeshType.FullRect);
+            return data;
+        }
+
+        // Puts the sprite in an atlas whose render data map holds the given entries
+        private static void PackInAtlas(SerializedFile file, Sprite sprite, Dictionary<KeyValuePair<Guid, long>, SpriteAtlasData> map)
+        {
+            var atlas = (SpriteAtlas)RuntimeHelpers.GetUninitializedObject(typeof(SpriteAtlas));
+            atlas.m_Name = "atlas";
+            atlas.m_PathID = 50;
+            atlas.assetsFile = file;
+            atlas.m_RenderDataMap = map;
+            file.ObjectsDic[atlas.m_PathID] = atlas;
+            sprite.m_SpriteAtlas = Pointer<SpriteAtlas>(file, atlas.m_PathID);
+        }
+
         // What a sprite cut from the texture rect (x, y, width, height) looks like, image rows top-down. Pixels for
         // which kept(x, y) is false (y counted from the bottom) are transparent black.
         private static Bgra32[] Expected(Texture2D texture, int x, int y, int width, int height, Func<int, int, bool> kept = null)
@@ -188,6 +212,67 @@ namespace AssetStudio.Tests
             var wrong = Enumerable.Range(0, expected.Length).Where(i => !expected[i].Equals(actual[i])).ToArray();
             var first = wrong.FirstOrDefault();
             Assert.True(wrong.Length == 0, $"{wrong.Length} pixels differ, the first at ({first % width}, {first / width}): expected {expected[first]}, got {actual[first]}");
+        }
+
+        // ---- a sprite whose atlas entry is missing (AssetStudioMod 54d0a96) ----
+
+        [Fact]
+        public void SpriteMissingFromItsAtlasIsCutFromItsOwnRenderData()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            var sprite = MakeSprite(file, texture, 4, 6, 16, 12);
+            PackInAtlas(file, sprite, new Dictionary<KeyValuePair<Guid, long>, SpriteAtlasData>());
+
+            using var image = sprite.GetImage();
+            AssertImage(Expected(texture, 4, 6, 16, 12), 16, 12, image);
+        }
+
+        [Fact]
+        public void SpriteWhoseAtlasTextureIsNotLoadedIsCutFromItsOwnRenderData()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            var sprite = MakeSprite(file, texture, 4, 6, 16, 12);
+            PackInAtlas(file, sprite, new Dictionary<KeyValuePair<Guid, long>, SpriteAtlasData>
+            {
+                [sprite.m_RenderDataKey] = AtlasData(file, 99, Rect(0, 0, 16, 12)),
+            });
+
+            using var image = sprite.GetImage();
+            AssertImage(Expected(texture, 4, 6, 16, 12), 16, 12, image);
+        }
+
+        [Fact]
+        public void SpriteWithAnEmptyRectInItsAtlasIsCutFromItsOwnRenderData()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            AddTexture(file, 2, 32, 32, seed: 2);
+            var sprite = MakeSprite(file, texture, 4, 6, 16, 12);
+            PackInAtlas(file, sprite, new Dictionary<KeyValuePair<Guid, long>, SpriteAtlasData>
+            {
+                [sprite.m_RenderDataKey] = AtlasData(file, 2, Rect(0, 0, 0, 0)),
+            });
+
+            using var image = sprite.GetImage();
+            AssertImage(Expected(texture, 4, 6, 16, 12), 16, 12, image);
+        }
+
+        [Fact]
+        public void SpriteInItsAtlasIsCutFromTheAtlas()
+        {
+            var file = MakeFile();
+            var texture = AddTexture(file, 1, 32, 32);
+            var atlasTexture = AddTexture(file, 2, 64, 64, seed: 2);
+            var sprite = MakeSprite(file, texture, 4, 6, 16, 12);
+            PackInAtlas(file, sprite, new Dictionary<KeyValuePair<Guid, long>, SpriteAtlasData>
+            {
+                [sprite.m_RenderDataKey] = AtlasData(file, 2, Rect(40, 20, 16, 12)),
+            });
+
+            using var image = sprite.GetImage();
+            AssertImage(Expected(atlasTexture, 40, 20, 16, 12), 16, 12, image);
         }
 
         // ---- cutting out the mesh (AssetStudioMod 11b9ca3) ----

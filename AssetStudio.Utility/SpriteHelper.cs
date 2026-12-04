@@ -15,19 +15,20 @@ namespace AssetStudio
     {
         public static Image<Bgra32> GetImage(this Sprite m_Sprite)
         {
-            if (m_Sprite.m_SpriteAtlas != null && m_Sprite.m_SpriteAtlas.TryGet(out var m_SpriteAtlas))
+            // A sprite packed in a SpriteAtlas is cut from the atlas's render data. When the atlas has no entry for the
+            // sprite, its texture is not loaded, or its rect is empty, the sprite's own render data is used instead
+            // (ported from AssetStudioMod 54d0a96): it used to give no image at all.
+            if (m_Sprite.m_SpriteAtlas != null && m_Sprite.m_SpriteAtlas.TryGet(out var m_SpriteAtlas)
+                && m_SpriteAtlas.m_RenderDataMap != null
+                && m_SpriteAtlas.m_RenderDataMap.TryGetValue(m_Sprite.m_RenderDataKey, out var spriteAtlasData)
+                && spriteAtlasData.textureRect != null && spriteAtlasData.textureRect.width > 0f && spriteAtlasData.textureRect.height > 0f
+                && spriteAtlasData.texture.TryGet(out var m_AtlasTexture2D))
             {
-                if (m_SpriteAtlas.m_RenderDataMap.TryGetValue(m_Sprite.m_RenderDataKey, out var spriteAtlasData) && spriteAtlasData.texture.TryGet(out var m_Texture2D))
-                {
-                    return CutImage(m_Sprite, m_Texture2D, spriteAtlasData.textureRect, spriteAtlasData.textureRectOffset, spriteAtlasData.downscaleMultiplier, spriteAtlasData.settingsRaw);
-                }
+                return CutImage(m_Sprite, m_AtlasTexture2D, spriteAtlasData.textureRect, spriteAtlasData.textureRectOffset, spriteAtlasData.downscaleMultiplier, spriteAtlasData.settingsRaw);
             }
-            else
+            if (m_Sprite.m_RD.texture.TryGet(out var m_Texture2D))
             {
-                if (m_Sprite.m_RD.texture.TryGet(out var m_Texture2D))
-                {
-                    return CutImage(m_Sprite, m_Texture2D, m_Sprite.m_RD.textureRect, m_Sprite.m_RD.textureRectOffset, m_Sprite.m_RD.downscaleMultiplier, m_Sprite.m_RD.settingsRaw);
-                }
+                return CutImage(m_Sprite, m_Texture2D, m_Sprite.m_RD.textureRect, m_Sprite.m_RD.textureRectOffset, m_Sprite.m_RD.downscaleMultiplier, m_Sprite.m_RD.settingsRaw);
             }
             return null;
         }
