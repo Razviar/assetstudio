@@ -119,8 +119,7 @@ With the default export type (`Convert`):
 | Font | TTF or OTF |
 | VideoClip, MovieTexture, other types | raw data |
 
-`--export_type Dump` writes Unity's type-tree text, `JSON` writes the type tree as JSON, and `Raw` writes each object's bytes (with `--raw_resource_data`, also what it keeps in a `.resS` or `.resource` file; with `--raw_byte_array`, also a MonoBehaviour's leading byte array as `name.bytes`).
-`--export_type Dump` writes Unity's type-tree text, and `DumpJSON` the same type tree as JSON, for every type. `JSON` writes the type tree as JSON for a MonoBehaviour and the fields AssetStudio reads for other types. `Raw` writes each object's bytes.
+`--export_type Dump` writes Unity's type-tree text, and `DumpJSON` the same type tree as JSON, for every type. `JSON` writes the type tree as JSON for a MonoBehaviour and the fields AssetStudio reads for other types. `Raw` writes each object's bytes (with `--raw_resource_data`, also what it keeps in a `.resS` or `.resource` file; with `--raw_byte_array`, also a MonoBehaviour's leading byte array as `name.bytes`).
 
 ### Unity version support
 
