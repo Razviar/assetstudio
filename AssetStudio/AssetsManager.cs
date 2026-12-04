@@ -522,12 +522,13 @@ namespace AssetStudio
             LoadFile(reader);
         }
 
-        private void LoadFile(FileReader reader)
+        // fromZip: the file is an entry of a zip, so it has no folder on disk to look for its externals in
+        private void LoadFile(FileReader reader, bool fromZip = false)
         {
             switch (reader.FileType)
             {
                 case FileType.AssetsFile:
-                    LoadAssetsFile(reader);
+                    LoadAssetsFile(reader, fromZip);
                     break;
                 case FileType.BundleFile:
                     LoadBundleFile(reader);
@@ -536,10 +537,10 @@ namespace AssetStudio
                     LoadWebFile(reader);
                     break;
                 case FileType.GZipFile:
-                    LoadFile(DecompressGZip(reader));
+                    LoadFile(DecompressGZip(reader), fromZip);
                     break;
                 case FileType.BrotliFile:
-                    LoadFile(DecompressBrotli(reader));
+                    LoadFile(DecompressBrotli(reader), fromZip);
                     break;
                 case FileType.ZipFile:
                     LoadZipFile(reader);
@@ -561,7 +562,7 @@ namespace AssetStudio
             }
         }
 
-        private void LoadAssetsFile(FileReader reader)
+        private void LoadAssetsFile(FileReader reader, bool fromZip = false)
         {
             Logger.Info($"Loading {reader.FullPath}");
             try
@@ -576,6 +577,13 @@ namespace AssetStudio
                         reader.Dispose();
                         return; // Don't process externals for a skipped duplicate
                     }
+                }
+
+                // An entry's path is inside the zip, a folder that does not exist: searching it threw, and the catch
+                // below closed the reader of a file already in the list. Other entries load with the zip itself.
+                if (fromZip)
+                {
+                    return;
                 }
 
                 foreach (var sharedFile in assetsFile.m_Externals)
@@ -758,18 +766,22 @@ namespace AssetStudio
             {
                 using (ZipArchive archive = new ZipArchive(reader.BaseStream, ZipArchiveMode.Read))
                 {
-                    List<string> splitFiles = new List<string>();
+                    // Base paths stay in the zip's own form, with '/': built with Path.Combine they got '\' and
+                    // GetEntry found no part of a split file in a folder (ported from AssetStudioMod 3481960)
+                    var splitFiles = new List<string>();
                     Logger.Verbose("Register all files before parsing the assets so that the external references can be found and find split files");
                     foreach (ZipArchiveEntry entry in archive.Entries)
                     {
-                        if (entry.Name.Contains(".split"))
+                        if (IsZipFolder(entry))
                         {
-                            string baseName = Path.GetFileNameWithoutExtension(entry.Name);
-                            string basePath = Path.Combine(Path.GetDirectoryName(entry.FullName), baseName);
+                            continue;
+                        }
+                        if (TryGetSplitBase(entry.FullName, out var basePath))
+                        {
                             if (!splitFiles.Contains(basePath))
                             {
                                 splitFiles.Add(basePath);
-                                importFilesHash.TryAdd(baseName, 0);
+                                importFilesHash.TryAdd(Path.GetFileName(basePath), 0);
                             }
                         }
                         else
@@ -779,16 +791,14 @@ namespace AssetStudio
                     }
 
                     Logger.Verbose("Merge split files and load the result");
-                    foreach (string basePath in splitFiles)
+                    foreach (var basePath in splitFiles)
                     {
                         try
                         {
-                            Stream splitStream = new MemoryStream();
-                            int i = 0;
-                            while (true)
+                            var splitStream = new MemoryStream();
+                            for (var i = 0; ; i++)
                             {
-                                string path = $"{basePath}.split{i++}";
-                                ZipArchiveEntry entry = archive.GetEntry(path);
+                                var entry = archive.GetEntry($"{basePath}.split{i}");
                                 if (entry == null)
                                     break;
                                 using (Stream entryStream = entry.Open())
@@ -796,10 +806,10 @@ namespace AssetStudio
                                     entryStream.CopyTo(splitStream);
                                 }
                             }
-                            splitStream.Seek(0, SeekOrigin.Begin);
-                            FileReader entryReader = new FileReader(basePath, splitStream);
+                            splitStream.Position = 0;
+                            var entryReader = new FileReader(ZipEntryPath(reader, basePath), splitStream);
                             entryReader = entryReader.PreProcessing(Game);
-                            LoadFile(entryReader);
+                            LoadZipEntry(entryReader, Path.GetFileName(basePath));
                         }
                         catch (Exception e)
                         {
@@ -811,26 +821,24 @@ namespace AssetStudio
                     Logger.Verbose($"Found {archive.Entries.Count} entries");
                     foreach (ZipArchiveEntry entry in archive.Entries)
                     {
+                        // The parts of a split file were loaded joined, above
+                        if (IsZipFolder(entry) || TryGetSplitBase(entry.FullName, out _))
+                        {
+                            continue;
+                        }
                         try
                         {
-                            string dummyPath = Path.Combine(Path.GetDirectoryName(reader.FullPath), reader.FileName, entry.FullName);
                             Logger.Verbose("Create a new stream to store the deflated stream in and keep the data for later extraction");
-                            Stream streamReader = new MemoryStream();
+                            var streamReader = new MemoryStream();
                             using (Stream entryStream = entry.Open())
                             {
                                 entryStream.CopyTo(streamReader);
                             }
                             streamReader.Position = 0;
 
-                            FileReader entryReader = new FileReader(dummyPath, streamReader);
+                            var entryReader = new FileReader(ZipEntryPath(reader, entry.FullName), streamReader);
                             entryReader = entryReader.PreProcessing(Game);
-                            LoadFile(entryReader);
-                            if (entryReader.FileType == FileType.ResourceFile)
-                            {
-                                entryReader.Position = 0;
-                                Logger.Verbose("Caching resource file");
-                                resourceFileReaders.TryAdd(entry.Name, entryReader);
-                            }
+                            LoadZipEntry(entryReader, entry.Name);
                         }
                         catch (Exception e)
                         {
@@ -848,6 +856,40 @@ namespace AssetStudio
                 reader.Dispose();
             }
         }
+
+        // A resource file (.resS, .resource) in a zip has no file on disk to open later: its reader stays open for
+        // the textures, sounds and videos that read from it. LoadFile closes resource files, and that happened before
+        // they were cached, so every resource in a zip was lost (ported from AssetStudioMod 3481960).
+        private void LoadZipEntry(FileReader entryReader, string name)
+        {
+            if (entryReader.FileType == FileType.ResourceFile)
+            {
+                Logger.Verbose("Caching resource file");
+                entryReader.Position = 0;
+                if (!resourceFileReaders.TryAdd(name, entryReader))
+                {
+                    entryReader.Dispose();
+                }
+                return;
+            }
+            LoadFile(entryReader, fromZip: true);
+        }
+
+        // Where a zip entry seems to be: inside a folder named like the zip, next to it
+        private static string ZipEntryPath(FileReader zipReader, string entryPath) =>
+            Path.Combine(Path.GetDirectoryName(zipReader.FullPath), zipReader.FileName, entryPath);
+
+        private static bool IsZipFolder(ZipArchiveEntry entry) => string.IsNullOrEmpty(entry.Name);
+
+        // "path/name.split0" -> "path/name"
+        internal static bool TryGetSplitBase(string entryPath, out string basePath)
+        {
+            var match = splitPartRegex.Match(entryPath);
+            basePath = match.Success ? match.Groups[1].Value : null;
+            return match.Success;
+        }
+
+        private static readonly Regex splitPartRegex = new Regex(@"^(.+)\.split\d+$", RegexOptions.CultureInvariant);
         private void LoadBlockFile(FileReader reader)
         {
             Logger.Info("Loading " + reader.FullPath);
