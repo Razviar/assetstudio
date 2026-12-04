@@ -1,7 +1,7 @@
 # Unity 2023.2 - 7000 parsing and Nintendo Switch texture fixes
 
 This file describes the Unity 6 parsing and Switch texture work (#17, in 2.4.2), then the shader export (#22, 2.4.2),
-the shader parameter listing (#23, 2.5.0) and the file formats and layouts of Unity 6000.5 to 7000. An earlier version of it described a
+the shader parameter listing (#23, 2.5.0) and the file formats and layouts of Unity 6000.5 to 7000 (#29). An earlier version of it described a
 `version[0] < 6000` gate in `SerializedPass` that was never in the code and blamed Unity 6 for removing fields
 that were already gone in 2023.1; the type-tree dumps do not support either claim.
 
@@ -239,7 +239,7 @@ Checked on the 408 `top` bundles of the 6000.0.58f2 sample, CLI `--types Shader`
   and one with an unknown binding kind, parameters after the code in a 2019.4 entry (GL uniforms outside any buffer)
   and bytes there that are not parameters, and the 2017.1 and 2017.3 layouts.
 
-## Unity 6000.5 to 7000 (file formats 23 to 26, bundle format 9, `cah:/`)
+## Unity 6000.5 to 7000 (#29: file formats 23 to 26, bundle format 9, `cah:/`)
 
 Ported from AssetStudioMod v0.20 (aelurum, MIT) and UnityPy (MIT), whose code was read, not run. Every class layout was
 compared with Unity's own type trees in UnityPy's TPK database, which goes up to 6000.7.0a3. 7000's AnimationClip discrete
