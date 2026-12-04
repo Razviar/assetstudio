@@ -21,6 +21,17 @@ namespace AssetStudio.Tests
         // object table, externals by name, and the objects' data
         public static byte[] AssetsFile(string unityVersion, IEnumerable<string> externals = null, params SerializedObject[] objects)
         {
+            return Build(unityVersion, externals, null, objects);
+        }
+
+        // The same with a type tree for each class: typeTrees holds the nodes of each class ID the objects use
+        public static byte[] AssetsFileWithTypeTrees(string unityVersion, IReadOnlyDictionary<int, List<TypeTreeNode>> typeTrees, params SerializedObject[] objects)
+        {
+            return Build(unityVersion, null, typeTrees, objects);
+        }
+
+        private static byte[] Build(string unityVersion, IEnumerable<string> externals, IReadOnlyDictionary<int, List<TypeTreeNode>> typeTrees, SerializedObject[] objects)
+        {
             var meta = new MemoryStream();
             var w = new BinaryWriter(meta); // little endian, as the header's endianness byte says
             void Str(string s)
@@ -36,7 +47,7 @@ namespace AssetStudio.Tests
 
             Str(unityVersion);
             w.Write(19);          // StandaloneWindows64
-            w.Write(false);       // no type trees
+            w.Write(typeTrees != null); // type trees or none
             var classes = new List<int>();
             foreach (var o in objects)
             {
@@ -52,6 +63,8 @@ namespace AssetStudio.Tests
                 if (classID == 114)
                     w.Write(new byte[16]); // m_ScriptID
                 w.Write(new byte[16]);     // m_OldTypeHash
+                if (typeTrees != null)
+                    WriteTypeTree(w, typeTrees[classID]);
             }
 
             w.Write(objects.Length);
@@ -106,6 +119,46 @@ namespace AssetStudio.Tests
                 objects[i].Data.CopyTo(file, dataOffset + dataOffsets[i]);
             }
             return file;
+        }
+
+        // A type tree blob as format 19 on writes it: the nodes (32 bytes each), then a buffer of their type and name
+        // strings, then the class's type dependencies (none)
+        private static void WriteTypeTree(BinaryWriter w, List<TypeTreeNode> nodes)
+        {
+            var strings = new MemoryStream();
+            var offsets = new Dictionary<string, uint>();
+            uint Offset(string s)
+            {
+                if (!offsets.TryGetValue(s, out var offset))
+                {
+                    offset = (uint)strings.Length;
+                    offsets[s] = offset;
+                    var bytes = Encoding.UTF8.GetBytes(s);
+                    strings.Write(bytes, 0, bytes.Length);
+                    strings.WriteByte(0);
+                }
+                return offset;
+            }
+            var named = new List<(uint type, uint name)>();
+            foreach (var node in nodes)
+                named.Add((Offset(node.m_Type), Offset(node.m_Name)));
+
+            w.Write(nodes.Count);
+            w.Write((int)strings.Length);
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                w.Write((ushort)1);                // m_Version
+                w.Write((byte)nodes[i].m_Level);
+                w.Write((byte)0);                  // m_TypeFlags
+                w.Write(named[i].type);
+                w.Write(named[i].name);
+                w.Write(nodes[i].m_ByteSize);
+                w.Write(i);                        // m_Index
+                w.Write(nodes[i].m_MetaFlag);
+                w.Write(0UL);                      // m_RefTypeHash
+            }
+            w.Write(strings.ToArray());
+            w.Write(0); // m_TypeDependencies
         }
 
         // A WebGL data file (UnityWebData1.0): a header listing each file's offset, length and path, then the files

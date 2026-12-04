@@ -40,6 +40,10 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 - An AudioClip that FMOD cannot convert to WAV (XMA on a PC, a damaged clip) is exported as its own data, such as `.fsb`, with a warning naming the clip. Before, nothing was written and nothing logged. A clip that fails no longer leaves FMOD open, which after a few failures stopped every later clip from converting. 8-bit clips, and clips FMOD decodes to floating point, are written as proper WAV files.
 - `--raw_resource_data` (CLI) and **Raw: add resource data** in **Options → Export options** (GUI): a raw export also writes the data a Texture2D, AudioClip or VideoClip keeps in a `.resS` or `.resource` file, next to its `.dat` as `name.resS` or `name.resource`. Off by default; the `.dat` files are the same either way.
 - `--raw_byte_array` (CLI) and **Raw: MonoBehaviour bytes** in **Options → Export options** (GUI): a raw export also writes a MonoBehaviour's first field, when it is a byte array (a script that keeps a table or a blob as `byte[]`), next to its `.dat` as `name.bytes`. With a type tree the field must be an array of bytes; without one (common in IL2CPP games) the four bytes after the name are taken as its length when an array that long fits, so a script that starts with something else can come out as a few bytes of its data. Off by default; the `.dat` files are the same either way.
+- **Options → Show dump as a tree** shows the Dump tab as a tree of fields with their names, types and values, and names what each PPtr points to. Large arrays open a thousand elements at a time. Right-click a line to copy it, its name or its value, or to go back to the text dump.
+- Scene Hierarchy has a right-click menu: **Related assets** jumps to the object's components and meshes in the Asset List, **Select all**, **Select children** and **Clear selection** set the check boxes, the selected objects export split or merged, and the tree expands or collapses at once. **Exact name** next to the search box finds nodes named exactly as typed, any case, instead of by regex.
+- **Exclude** next to the Asset List search box turns the search around: the assets it matches by name, container or PathID are hidden and the rest are shown.
+- `--export_type DumpJSON` (CLI) and **Export → Dump (JSON)** (GUI) write any asset's type-tree fields as JSON, the Dump export's content in JSON. `JSON` keeps writing the type tree only for MonoBehaviours. Objects of a file without type trees are written as `JSON` writes them.
 
 **2.6.2**
 
@@ -115,7 +119,7 @@ With the default export type (`Convert`):
 | Font | TTF or OTF |
 | VideoClip, MovieTexture, other types | raw data |
 
-`--export_type Dump` writes Unity's type-tree text, `JSON` writes the type tree as JSON, and `Raw` writes each object's bytes (with `--raw_resource_data`, also what it keeps in a `.resS` or `.resource` file; with `--raw_byte_array`, also a MonoBehaviour's leading byte array as `name.bytes`).
+`--export_type Dump` writes Unity's type-tree text, and `DumpJSON` the same type tree as JSON, for every type. `JSON` writes the type tree as JSON for a MonoBehaviour and the fields AssetStudio reads for other types. `Raw` writes each object's bytes (with `--raw_resource_data`, also what it keeps in a `.resS` or `.resource` file; with `--raw_byte_array`, also a MonoBehaviour's leading byte array as `name.bytes`).
 
 ### Unity version support
 
@@ -189,6 +193,9 @@ AssetStudio.CLI.exe "D:\Game\aa" "D:\Out" --game Normal --unity_version 6000.0.5
 # One MonoBehaviour by name, as JSON, quiet log, with IL2CPP dummy DLLs
 AssetStudio.CLI.exe "D:\Game\data.bundle" "D:\Out" --game Normal --types MonoBehaviour --names "^Title Shared Data$" --export_type JSON --dummy_dlls "D:\Game\DummyDll" --logger_flags Warning,Error
 
+# Every material and its type-tree fields as JSON (the Dump export's content, as JSON)
+AssetStudio.CLI.exe "D:\Game\aa" "D:\Out" --game Normal --types Material --export_type DumpJSON
+
 # Card art without the masks, PathIDs in the names, container folders without their common start
 AssetStudio.CLI.exe "D:\Game\aa" "D:\Out" --game Normal --types Sprite Texture2D --group_assets ByContainer --strip_prefix "assets/baked" --exclude_names "_mask$" --filename_format Name_PathID
 
@@ -237,7 +244,7 @@ Options:
   --unity_version <unity_version>                        Specify Unity version.
   --group_assets <ByContainer|BySource|ByType|None>      Specify how exported assets should be grouped. [default: ByType]
   --strip_prefix <prefix>                                With --group_assets ByContainer, leave this start off each container's folders: "assets/art" puts assets/art/cards/x.png in cards. '/' and '\' are alike and case is ignored. A container that does not start with it keeps its whole path.
-  --export_type <Convert|Dump|JSON|Raw>                  Specify how assets should be exported. [default: Convert]
+  --export_type <Convert|Dump|DumpJSON|JSON|Raw>         Specify how assets should be exported. [default: Convert]
   --image_format <Bmp|Jpeg|Png|Tga>                      Specify texture export format for Texture2D and Sprite assets (Png, Jpeg, Bmp, Tga). [default: Png]
   --filename_format <Name|Name_PathID|PathID>            Name exported files after the asset's name, its name and PathID ("name @123"), or its PathID alone. [default: Name]
   --key <key>                                            XOR key to decrypt MiHoYoBinData.

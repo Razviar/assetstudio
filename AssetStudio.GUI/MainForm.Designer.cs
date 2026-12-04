@@ -50,6 +50,7 @@ namespace AssetStudio.GUI
             modelsOnly = new System.Windows.Forms.ToolStripMenuItem();
             toolStripSeparator11 = new System.Windows.Forms.ToolStripSeparator();
             displayInfo = new System.Windows.Forms.ToolStripMenuItem();
+            dumpAsTree = new System.Windows.Forms.ToolStripMenuItem();
             enableResolveDependencies = new System.Windows.Forms.ToolStripMenuItem();
             skipContainer = new System.Windows.Forms.ToolStripMenuItem();
             toolStripSeparator12 = new System.Windows.Forms.ToolStripSeparator();
@@ -87,6 +88,10 @@ namespace AssetStudio.GUI
             toolStripMenuItem7 = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem8 = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem9 = new System.Windows.Forms.ToolStripMenuItem();
+            dumpJsonMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpJsonAllMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpJsonSelectedMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpJsonFilteredMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem16 = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem17 = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem24 = new System.Windows.Forms.ToolStripMenuItem();
@@ -128,6 +133,8 @@ namespace AssetStudio.GUI
             tabPage1 = new System.Windows.Forms.TabPage();
             sceneTreeView = new GOHierarchy();
             treeSearch = new System.Windows.Forms.TextBox();
+            treeSearchPanel = new System.Windows.Forms.Panel();
+            treeSearchExact = new System.Windows.Forms.CheckBox();
             tabPage2 = new System.Windows.Forms.TabPage();
             assetListView = new System.Windows.Forms.ListView();
             columnHeaderName = new System.Windows.Forms.ColumnHeader();
@@ -136,6 +143,8 @@ namespace AssetStudio.GUI
             columnHeaderPathID = new System.Windows.Forms.ColumnHeader();
             columnHeaderSize = new System.Windows.Forms.ColumnHeader();
             listSearch = new System.Windows.Forms.TextBox();
+            listSearchPanel = new System.Windows.Forms.Panel();
+            listSearchExclude = new System.Windows.Forms.CheckBox();
             tabPage3 = new System.Windows.Forms.TabPage();
             classesListView = new System.Windows.Forms.ListView();
             columnHeader1 = new System.Windows.Forms.ColumnHeader();
@@ -163,6 +172,7 @@ namespace AssetStudio.GUI
             classTextBox = new System.Windows.Forms.TextBox();
             tabPage5 = new System.Windows.Forms.TabPage();
             dumpTextBox = new System.Windows.Forms.TextBox();
+            dumpTreeView = new System.Windows.Forms.TreeView();
             statusStrip1 = new System.Windows.Forms.StatusStrip();
             toolStripStatusLabel1 = new System.Windows.Forms.ToolStripStatusLabel();
             statusLabelAssetCount = new System.Windows.Forms.ToolStripStatusLabel();
@@ -174,6 +184,27 @@ namespace AssetStudio.GUI
             exportAnimatorwithselectedAnimationClipMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             goToSceneHierarchyToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             showOriginalFileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpTreeContextMenu = new System.Windows.Forms.ContextMenuStrip(components);
+            dumpTreeCopyMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpTreeCopyNameMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpTreeCopyValueMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpTreeSeparator1 = new System.Windows.Forms.ToolStripSeparator();
+            dumpTreeExpandAllMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpTreeCollapseAllMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpTreeSeparator2 = new System.Windows.Forms.ToolStripSeparator();
+            dumpTreeShowTextMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            sceneContextMenu = new System.Windows.Forms.ContextMenuStrip(components);
+            sceneRelatedAssetsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            sceneSeparator1 = new System.Windows.Forms.ToolStripSeparator();
+            sceneSelectAllMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            sceneSelectChildrenMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            sceneClearSelectionMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            sceneSeparator2 = new System.Windows.Forms.ToolStripSeparator();
+            sceneExportSplitMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            sceneExportMergeMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            sceneSeparator3 = new System.Windows.Forms.ToolStripSeparator();
+            sceneExpandAllMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            sceneCollapseAllMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             menuStrip1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)splitContainer1).BeginInit();
             splitContainer1.Panel1.SuspendLayout();
@@ -181,7 +212,9 @@ namespace AssetStudio.GUI
             splitContainer1.SuspendLayout();
             tabControl1.SuspendLayout();
             tabPage1.SuspendLayout();
+            treeSearchPanel.SuspendLayout();
             tabPage2.SuspendLayout();
+            listSearchPanel.SuspendLayout();
             tabPage3.SuspendLayout();
             progressbarPanel.SuspendLayout();
             tabControl2.SuspendLayout();
@@ -193,6 +226,8 @@ namespace AssetStudio.GUI
             tabPage5.SuspendLayout();
             statusStrip1.SuspendLayout();
             contextMenuStrip1.SuspendLayout();
+            dumpTreeContextMenu.SuspendLayout();
+            sceneContextMenu.SuspendLayout();
             SuspendLayout();
             // 
             // menuStrip1
@@ -265,7 +300,7 @@ namespace AssetStudio.GUI
             // 
             // optionsToolStripMenuItem
             // 
-            optionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { displayAll, toolStripSeparator10, enablePreview, enableModelPreview, modelsOnly, toolStripSeparator11, displayInfo, enableResolveDependencies, skipContainer, toolStripSeparator12, toolStripMenuItem14, specifyUnityCNKey, toolStripSeparator13, toolStripMenuItem18, toolStripMenuItem19, showExpOpt });
+            optionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { displayAll, toolStripSeparator10, enablePreview, enableModelPreview, modelsOnly, toolStripSeparator11, displayInfo, dumpAsTree, enableResolveDependencies, skipContainer, toolStripSeparator12, toolStripMenuItem14, specifyUnityCNKey, toolStripSeparator13, toolStripMenuItem18, toolStripMenuItem19, showExpOpt });
             optionsToolStripMenuItem.Name = "optionsToolStripMenuItem";
             optionsToolStripMenuItem.Size = new System.Drawing.Size(61, 20);
             optionsToolStripMenuItem.Text = "Options";
@@ -326,7 +361,16 @@ namespace AssetStudio.GUI
             displayInfo.Text = "Display asset information";
             displayInfo.ToolTipText = "Toggle the overlay that shows information about each asset, eg. image size, format, audio bitrate, etc.";
             displayInfo.CheckedChanged += displayAssetInfo_Check;
-            // 
+            //
+            // dumpAsTree
+            //
+            dumpAsTree.CheckOnClick = true;
+            dumpAsTree.Name = "dumpAsTree";
+            dumpAsTree.Size = new System.Drawing.Size(225, 22);
+            dumpAsTree.Text = "Show dump as a tree";
+            dumpAsTree.ToolTipText = "Show the Dump tab's type tree as a tree of fields to open, with each field's type and value,\r\ninstead of the text dump. PPtr fields name the asset they point to.";
+            dumpAsTree.CheckedChanged += dumpAsTree_CheckedChanged;
+            //
             // enableResolveDependencies
             // 
             enableResolveDependencies.Checked = true;
@@ -480,7 +524,7 @@ namespace AssetStudio.GUI
             // 
             // exportToolStripMenuItem
             // 
-            exportToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { exportAllAssetsMenuItem, exportSelectedAssetsMenuItem, exportFilteredAssetsMenuItem, toolStripSeparator3, exportAnimatorWithSelectedAnimationClipToolStripMenuItem, toolStripSeparator4, toolStripMenuItem2, toolStripMenuItem3, toolStripMenuItem16, toolStripSeparator2, toolStripMenuItem10, sceneHierarchy });
+            exportToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { exportAllAssetsMenuItem, exportSelectedAssetsMenuItem, exportFilteredAssetsMenuItem, toolStripSeparator3, exportAnimatorWithSelectedAnimationClipToolStripMenuItem, toolStripSeparator4, toolStripMenuItem2, toolStripMenuItem3, dumpJsonMenuItem, toolStripMenuItem16, toolStripSeparator2, toolStripMenuItem10, sceneHierarchy });
             exportToolStripMenuItem.Name = "exportToolStripMenuItem";
             exportToolStripMenuItem.Size = new System.Drawing.Size(53, 20);
             exportToolStripMenuItem.Text = "Export";
@@ -578,7 +622,36 @@ namespace AssetStudio.GUI
             toolStripMenuItem9.Size = new System.Drawing.Size(152, 22);
             toolStripMenuItem9.Text = "Filtered assets";
             toolStripMenuItem9.Click += toolStripMenuItem9_Click;
-            // 
+            //
+            // dumpJsonMenuItem
+            //
+            dumpJsonMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { dumpJsonAllMenuItem, dumpJsonSelectedMenuItem, dumpJsonFilteredMenuItem });
+            dumpJsonMenuItem.Name = "dumpJsonMenuItem";
+            dumpJsonMenuItem.Size = new System.Drawing.Size(266, 22);
+            dumpJsonMenuItem.Text = "Dump (JSON)";
+            dumpJsonMenuItem.ToolTipText = "The Dump export's fields as JSON, for any type";
+            //
+            // dumpJsonAllMenuItem
+            //
+            dumpJsonAllMenuItem.Name = "dumpJsonAllMenuItem";
+            dumpJsonAllMenuItem.Size = new System.Drawing.Size(152, 22);
+            dumpJsonAllMenuItem.Text = "All assets";
+            dumpJsonAllMenuItem.Click += dumpJsonAllMenuItem_Click;
+            //
+            // dumpJsonSelectedMenuItem
+            //
+            dumpJsonSelectedMenuItem.Name = "dumpJsonSelectedMenuItem";
+            dumpJsonSelectedMenuItem.Size = new System.Drawing.Size(152, 22);
+            dumpJsonSelectedMenuItem.Text = "Selected assets";
+            dumpJsonSelectedMenuItem.Click += dumpJsonSelectedMenuItem_Click;
+            //
+            // dumpJsonFilteredMenuItem
+            //
+            dumpJsonFilteredMenuItem.Name = "dumpJsonFilteredMenuItem";
+            dumpJsonFilteredMenuItem.Size = new System.Drawing.Size(152, 22);
+            dumpJsonFilteredMenuItem.Text = "Filtered assets";
+            dumpJsonFilteredMenuItem.Click += dumpJsonFilteredMenuItem_Click;
+            //
             // toolStripMenuItem16
             // 
             toolStripMenuItem16.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { toolStripMenuItem17, toolStripMenuItem24, toolStripMenuItem25 });
@@ -872,7 +945,7 @@ namespace AssetStudio.GUI
             // tabPage1
             // 
             tabPage1.Controls.Add(sceneTreeView);
-            tabPage1.Controls.Add(treeSearch);
+            tabPage1.Controls.Add(treeSearchPanel);
             tabPage1.Location = new System.Drawing.Point(4, 24);
             tabPage1.Name = "tabPage1";
             tabPage1.Size = new System.Drawing.Size(472, 607);
@@ -890,23 +963,48 @@ namespace AssetStudio.GUI
             sceneTreeView.Size = new System.Drawing.Size(472, 584);
             sceneTreeView.TabIndex = 1;
             sceneTreeView.AfterCheck += sceneTreeView_AfterCheck;
-            // 
+            sceneTreeView.NodeMouseClick += sceneTreeView_NodeMouseClick;
+            //
+            // treeSearchPanel
+            //
+            treeSearchPanel.Controls.Add(treeSearch);
+            treeSearchPanel.Controls.Add(treeSearchExact);
+            treeSearchPanel.Dock = System.Windows.Forms.DockStyle.Top;
+            treeSearchPanel.Location = new System.Drawing.Point(0, 0);
+            treeSearchPanel.Name = "treeSearchPanel";
+            treeSearchPanel.Size = new System.Drawing.Size(472, 23);
+            treeSearchPanel.TabIndex = 0;
+            treeSearchPanel.Tag = "surface";
+            //
             // treeSearch
-            // 
-            treeSearch.Dock = System.Windows.Forms.DockStyle.Top;
+            //
+            treeSearch.Dock = System.Windows.Forms.DockStyle.Fill;
             treeSearch.ForeColor = System.Drawing.SystemColors.WindowText;
             treeSearch.Location = new System.Drawing.Point(0, 0);
             treeSearch.Name = "treeSearch";
             treeSearch.PlaceholderText = "Search (with Ctrl to check result, with Shift for all, alt for parent nodes)";
-            treeSearch.Size = new System.Drawing.Size(472, 23);
+            treeSearch.Size = new System.Drawing.Size(378, 23);
             treeSearch.TabIndex = 0;
             treeSearch.TextChanged += treeSearch_TextChanged;
             treeSearch.KeyDown += treeSearch_KeyDown;
+            //
+            // treeSearchExact
+            //
+            treeSearchExact.AutoSize = true;
+            treeSearchExact.Dock = System.Windows.Forms.DockStyle.Right;
+            treeSearchExact.Location = new System.Drawing.Point(378, 0);
+            treeSearchExact.Name = "treeSearchExact";
+            treeSearchExact.Padding = new System.Windows.Forms.Padding(8, 0, 4, 0);
+            treeSearchExact.Size = new System.Drawing.Size(94, 23);
+            treeSearchExact.TabIndex = 1;
+            treeSearchExact.Text = "Exact name";
+            treeSearchExact.UseVisualStyleBackColor = true;
+            treeSearchExact.CheckedChanged += treeSearchExact_CheckedChanged;
             // 
             // tabPage2
             // 
             tabPage2.Controls.Add(assetListView);
-            tabPage2.Controls.Add(listSearch);
+            tabPage2.Controls.Add(listSearchPanel);
             tabPage2.Location = new System.Drawing.Point(4, 24);
             tabPage2.Name = "tabPage2";
             tabPage2.Size = new System.Drawing.Size(472, 607);
@@ -958,16 +1056,40 @@ namespace AssetStudio.GUI
             columnHeaderSize.Text = "Size";
             columnHeaderSize.Width = 50;
             // 
+            // listSearchPanel
+            //
+            listSearchPanel.Controls.Add(listSearch);
+            listSearchPanel.Controls.Add(listSearchExclude);
+            listSearchPanel.Dock = System.Windows.Forms.DockStyle.Top;
+            listSearchPanel.Location = new System.Drawing.Point(0, 0);
+            listSearchPanel.Name = "listSearchPanel";
+            listSearchPanel.Size = new System.Drawing.Size(472, 23);
+            listSearchPanel.TabIndex = 0;
+            listSearchPanel.Tag = "surface";
+            //
             // listSearch
-            // 
-            listSearch.Dock = System.Windows.Forms.DockStyle.Top;
+            //
+            listSearch.Dock = System.Windows.Forms.DockStyle.Fill;
             listSearch.ForeColor = System.Drawing.SystemColors.WindowText;
             listSearch.Location = new System.Drawing.Point(0, 0);
             listSearch.Name = "listSearch";
             listSearch.PlaceholderText = "Search";
-            listSearch.Size = new System.Drawing.Size(472, 23);
+            listSearch.Size = new System.Drawing.Size(397, 23);
             listSearch.TabIndex = 0;
             listSearch.KeyPress += listSearch_KeyPress;
+            //
+            // listSearchExclude
+            //
+            listSearchExclude.AutoSize = true;
+            listSearchExclude.Dock = System.Windows.Forms.DockStyle.Right;
+            listSearchExclude.Location = new System.Drawing.Point(397, 0);
+            listSearchExclude.Name = "listSearchExclude";
+            listSearchExclude.Padding = new System.Windows.Forms.Padding(8, 0, 4, 0);
+            listSearchExclude.Size = new System.Drawing.Size(75, 23);
+            listSearchExclude.TabIndex = 1;
+            listSearchExclude.Text = "Exclude";
+            listSearchExclude.UseVisualStyleBackColor = true;
+            listSearchExclude.CheckedChanged += listSearchExclude_CheckedChanged;
             // 
             // tabPage3
             // 
@@ -1265,6 +1387,7 @@ namespace AssetStudio.GUI
             // tabPage5
             // 
             tabPage5.Controls.Add(dumpTextBox);
+            tabPage5.Controls.Add(dumpTreeView);
             tabPage5.Location = new System.Drawing.Point(4, 24);
             tabPage5.Name = "tabPage5";
             tabPage5.Size = new System.Drawing.Size(768, 605);
@@ -1283,7 +1406,21 @@ namespace AssetStudio.GUI
             dumpTextBox.Size = new System.Drawing.Size(768, 605);
             dumpTextBox.TabIndex = 0;
             dumpTextBox.WordWrap = false;
-            // 
+            //
+            // dumpTreeView
+            //
+            dumpTreeView.Dock = System.Windows.Forms.DockStyle.Fill;
+            dumpTreeView.HideSelection = false;
+            dumpTreeView.Location = new System.Drawing.Point(0, 0);
+            dumpTreeView.Name = "dumpTreeView";
+            dumpTreeView.Size = new System.Drawing.Size(768, 605);
+            dumpTreeView.TabIndex = 1;
+            dumpTreeView.Visible = false;
+            dumpTreeView.BeforeExpand += dumpTreeView_BeforeExpand;
+            dumpTreeView.NodeMouseClick += dumpTreeView_NodeMouseClick;
+            dumpTreeView.NodeMouseDoubleClick += dumpTreeView_NodeMouseDoubleClick;
+            dumpTreeView.KeyDown += dumpTreeView_KeyDown;
+            //
             // statusStrip1
             // 
             statusStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { toolStripStatusLabel1, statusLabelAssetCount });
@@ -1366,7 +1503,144 @@ namespace AssetStudio.GUI
             showOriginalFileToolStripMenuItem.Text = "Show original file";
             showOriginalFileToolStripMenuItem.Visible = false;
             showOriginalFileToolStripMenuItem.Click += showOriginalFileToolStripMenuItem_Click;
-            // 
+            //
+            // dumpTreeContextMenu
+            //
+            dumpTreeContextMenu.ImageScalingSize = new System.Drawing.Size(20, 20);
+            dumpTreeContextMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { dumpTreeCopyMenuItem, dumpTreeCopyNameMenuItem, dumpTreeCopyValueMenuItem, dumpTreeSeparator1, dumpTreeExpandAllMenuItem, dumpTreeCollapseAllMenuItem, dumpTreeSeparator2, dumpTreeShowTextMenuItem });
+            dumpTreeContextMenu.Name = "dumpTreeContextMenu";
+            dumpTreeContextMenu.Size = new System.Drawing.Size(181, 148);
+            //
+            // dumpTreeCopyMenuItem
+            //
+            dumpTreeCopyMenuItem.Name = "dumpTreeCopyMenuItem";
+            dumpTreeCopyMenuItem.ShortcutKeyDisplayString = "Ctrl+C";
+            dumpTreeCopyMenuItem.Size = new System.Drawing.Size(180, 22);
+            dumpTreeCopyMenuItem.Text = "Copy line";
+            dumpTreeCopyMenuItem.Click += dumpTreeCopyMenuItem_Click;
+            //
+            // dumpTreeCopyNameMenuItem
+            //
+            dumpTreeCopyNameMenuItem.Name = "dumpTreeCopyNameMenuItem";
+            dumpTreeCopyNameMenuItem.Size = new System.Drawing.Size(180, 22);
+            dumpTreeCopyNameMenuItem.Text = "Copy name";
+            dumpTreeCopyNameMenuItem.Click += dumpTreeCopyNameMenuItem_Click;
+            //
+            // dumpTreeCopyValueMenuItem
+            //
+            dumpTreeCopyValueMenuItem.Name = "dumpTreeCopyValueMenuItem";
+            dumpTreeCopyValueMenuItem.Size = new System.Drawing.Size(180, 22);
+            dumpTreeCopyValueMenuItem.Text = "Copy value";
+            dumpTreeCopyValueMenuItem.Click += dumpTreeCopyValueMenuItem_Click;
+            //
+            // dumpTreeSeparator1
+            //
+            dumpTreeSeparator1.Name = "dumpTreeSeparator1";
+            dumpTreeSeparator1.Size = new System.Drawing.Size(177, 6);
+            //
+            // dumpTreeExpandAllMenuItem
+            //
+            dumpTreeExpandAllMenuItem.Name = "dumpTreeExpandAllMenuItem";
+            dumpTreeExpandAllMenuItem.Size = new System.Drawing.Size(180, 22);
+            dumpTreeExpandAllMenuItem.Text = "Expand all";
+            dumpTreeExpandAllMenuItem.Click += dumpTreeExpandAllMenuItem_Click;
+            //
+            // dumpTreeCollapseAllMenuItem
+            //
+            dumpTreeCollapseAllMenuItem.Name = "dumpTreeCollapseAllMenuItem";
+            dumpTreeCollapseAllMenuItem.Size = new System.Drawing.Size(180, 22);
+            dumpTreeCollapseAllMenuItem.Text = "Collapse all";
+            dumpTreeCollapseAllMenuItem.Click += dumpTreeCollapseAllMenuItem_Click;
+            //
+            // dumpTreeSeparator2
+            //
+            dumpTreeSeparator2.Name = "dumpTreeSeparator2";
+            dumpTreeSeparator2.Size = new System.Drawing.Size(177, 6);
+            //
+            // dumpTreeShowTextMenuItem
+            //
+            dumpTreeShowTextMenuItem.Name = "dumpTreeShowTextMenuItem";
+            dumpTreeShowTextMenuItem.Size = new System.Drawing.Size(180, 22);
+            dumpTreeShowTextMenuItem.Text = "Show as text";
+            dumpTreeShowTextMenuItem.Click += dumpTreeShowTextMenuItem_Click;
+            //
+            // sceneContextMenu
+            //
+            sceneContextMenu.ImageScalingSize = new System.Drawing.Size(20, 20);
+            sceneContextMenu.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { sceneRelatedAssetsMenuItem, sceneSeparator1, sceneSelectAllMenuItem, sceneSelectChildrenMenuItem, sceneClearSelectionMenuItem, sceneSeparator2, sceneExportSplitMenuItem, sceneExportMergeMenuItem, sceneSeparator3, sceneExpandAllMenuItem, sceneCollapseAllMenuItem });
+            sceneContextMenu.Name = "sceneContextMenu";
+            sceneContextMenu.Size = new System.Drawing.Size(250, 198);
+            //
+            // sceneRelatedAssetsMenuItem
+            //
+            sceneRelatedAssetsMenuItem.Name = "sceneRelatedAssetsMenuItem";
+            sceneRelatedAssetsMenuItem.Size = new System.Drawing.Size(249, 22);
+            sceneRelatedAssetsMenuItem.Text = "Related assets";
+            //
+            // sceneSeparator1
+            //
+            sceneSeparator1.Name = "sceneSeparator1";
+            sceneSeparator1.Size = new System.Drawing.Size(246, 6);
+            //
+            // sceneSelectAllMenuItem
+            //
+            sceneSelectAllMenuItem.Name = "sceneSelectAllMenuItem";
+            sceneSelectAllMenuItem.Size = new System.Drawing.Size(249, 22);
+            sceneSelectAllMenuItem.Text = "Select all";
+            sceneSelectAllMenuItem.Click += sceneSelectAllMenuItem_Click;
+            //
+            // sceneSelectChildrenMenuItem
+            //
+            sceneSelectChildrenMenuItem.Name = "sceneSelectChildrenMenuItem";
+            sceneSelectChildrenMenuItem.Size = new System.Drawing.Size(249, 22);
+            sceneSelectChildrenMenuItem.Text = "Select children";
+            sceneSelectChildrenMenuItem.Click += sceneSelectChildrenMenuItem_Click;
+            //
+            // sceneClearSelectionMenuItem
+            //
+            sceneClearSelectionMenuItem.Name = "sceneClearSelectionMenuItem";
+            sceneClearSelectionMenuItem.Size = new System.Drawing.Size(249, 22);
+            sceneClearSelectionMenuItem.Text = "Clear selection";
+            sceneClearSelectionMenuItem.Click += sceneClearSelectionMenuItem_Click;
+            //
+            // sceneSeparator2
+            //
+            sceneSeparator2.Name = "sceneSeparator2";
+            sceneSeparator2.Size = new System.Drawing.Size(246, 6);
+            //
+            // sceneExportSplitMenuItem
+            //
+            sceneExportSplitMenuItem.Name = "sceneExportSplitMenuItem";
+            sceneExportSplitMenuItem.Size = new System.Drawing.Size(249, 22);
+            sceneExportSplitMenuItem.Text = "Export selected objects (split)";
+            sceneExportSplitMenuItem.Click += exportSelectedObjectsToolStripMenuItem_Click;
+            //
+            // sceneExportMergeMenuItem
+            //
+            sceneExportMergeMenuItem.Name = "sceneExportMergeMenuItem";
+            sceneExportMergeMenuItem.Size = new System.Drawing.Size(249, 22);
+            sceneExportMergeMenuItem.Text = "Export selected objects (merge)";
+            sceneExportMergeMenuItem.Click += exportSelectedObjectsmergeToolStripMenuItem_Click;
+            //
+            // sceneSeparator3
+            //
+            sceneSeparator3.Name = "sceneSeparator3";
+            sceneSeparator3.Size = new System.Drawing.Size(246, 6);
+            //
+            // sceneExpandAllMenuItem
+            //
+            sceneExpandAllMenuItem.Name = "sceneExpandAllMenuItem";
+            sceneExpandAllMenuItem.Size = new System.Drawing.Size(249, 22);
+            sceneExpandAllMenuItem.Text = "Expand all";
+            sceneExpandAllMenuItem.Click += sceneExpandAllMenuItem_Click;
+            //
+            // sceneCollapseAllMenuItem
+            //
+            sceneCollapseAllMenuItem.Name = "sceneCollapseAllMenuItem";
+            sceneCollapseAllMenuItem.Size = new System.Drawing.Size(249, 22);
+            sceneCollapseAllMenuItem.Text = "Collapse all";
+            sceneCollapseAllMenuItem.Click += sceneCollapseAllMenuItem_Click;
+            //
             // MainForm
             // 
             AllowDrop = true;
@@ -1394,9 +1668,11 @@ namespace AssetStudio.GUI
             splitContainer1.ResumeLayout(false);
             tabControl1.ResumeLayout(false);
             tabPage1.ResumeLayout(false);
-            tabPage1.PerformLayout();
+            treeSearchPanel.ResumeLayout(false);
+            treeSearchPanel.PerformLayout();
             tabPage2.ResumeLayout(false);
-            tabPage2.PerformLayout();
+            listSearchPanel.ResumeLayout(false);
+            listSearchPanel.PerformLayout();
             tabPage3.ResumeLayout(false);
             progressbarPanel.ResumeLayout(false);
             tabControl2.ResumeLayout(false);
@@ -1412,6 +1688,8 @@ namespace AssetStudio.GUI
             statusStrip1.ResumeLayout(false);
             statusStrip1.PerformLayout();
             contextMenuStrip1.ResumeLayout(false);
+            dumpTreeContextMenu.ResumeLayout(false);
+            sceneContextMenu.ResumeLayout(false);
             ResumeLayout(false);
             PerformLayout();
         }
@@ -1425,7 +1703,11 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.TabPage tabPage1;
         private System.Windows.Forms.TabPage tabPage2;
         private System.Windows.Forms.TextBox treeSearch;
+        private System.Windows.Forms.Panel treeSearchPanel;
+        private System.Windows.Forms.CheckBox treeSearchExact;
         private System.Windows.Forms.TextBox listSearch;
+        private System.Windows.Forms.Panel listSearchPanel;
+        private System.Windows.Forms.CheckBox listSearchExclude;
         private System.Windows.Forms.ToolStripMenuItem loadFileToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem loadFolderToolStripMenuItem;
         private System.Windows.Forms.ListView assetListView;
@@ -1519,6 +1801,10 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem19;
         private System.Windows.Forms.ToolStripComboBox specifyGame;
         private System.Windows.Forms.ToolStripComboBox specifyAIVersion;
+        private System.Windows.Forms.ToolStripMenuItem dumpJsonMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpJsonAllMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpJsonSelectedMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpJsonFilteredMenuItem;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem16;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem17;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem24;
@@ -1560,6 +1846,29 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.ToolStripMenuItem sceneHierarchy;
         private System.Windows.Forms.ToolStripMenuItem assetMapTypeMenuItem;
         private System.Windows.Forms.ToolStripMenuItem loadCABMapToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpAsTree;
+        private System.Windows.Forms.TreeView dumpTreeView;
+        private System.Windows.Forms.ContextMenuStrip dumpTreeContextMenu;
+        private System.Windows.Forms.ContextMenuStrip sceneContextMenu;
+        private System.Windows.Forms.ToolStripMenuItem sceneRelatedAssetsMenuItem;
+        private System.Windows.Forms.ToolStripSeparator sceneSeparator1;
+        private System.Windows.Forms.ToolStripMenuItem sceneSelectAllMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem sceneSelectChildrenMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem sceneClearSelectionMenuItem;
+        private System.Windows.Forms.ToolStripSeparator sceneSeparator2;
+        private System.Windows.Forms.ToolStripMenuItem sceneExportSplitMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem sceneExportMergeMenuItem;
+        private System.Windows.Forms.ToolStripSeparator sceneSeparator3;
+        private System.Windows.Forms.ToolStripMenuItem sceneExpandAllMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem sceneCollapseAllMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpTreeCopyMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpTreeCopyNameMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpTreeCopyValueMenuItem;
+        private System.Windows.Forms.ToolStripSeparator dumpTreeSeparator1;
+        private System.Windows.Forms.ToolStripMenuItem dumpTreeExpandAllMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpTreeCollapseAllMenuItem;
+        private System.Windows.Forms.ToolStripSeparator dumpTreeSeparator2;
+        private System.Windows.Forms.ToolStripMenuItem dumpTreeShowTextMenuItem;
     }
 }
 

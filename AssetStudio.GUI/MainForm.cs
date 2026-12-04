@@ -109,6 +109,7 @@ namespace AssetStudio.GUI
             enableFileLogging.Checked = Properties.Settings.Default.enableFileLogging;
             displayAll.Checked = Properties.Settings.Default.displayAll;
             displayInfo.Checked = Properties.Settings.Default.displayInfo;
+            dumpAsTree.Checked = Properties.Settings.Default.dumpAsTree;
             enablePreview.Checked = Properties.Settings.Default.enablePreview;
             enableModelPreview.Checked = Properties.Settings.Default.enableModelPreview;
             modelsOnly.Checked = Properties.Settings.Default.modelsOnly;
@@ -739,19 +740,14 @@ namespace AssetStudio.GUI
             {
                 if (treeSrcResults.Count == 0)
                 {
-                    try
+                    if (!TextSearch.TryCreate(treeSearch.Text, treeSearchExact.Checked, out var search, out var error))
                     {
-                        Regex.Match("", treeSearch.Text, RegexOptions.IgnoreCase);
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Error("Invalid Regex.\n" + ex.Message);
+                        Logger.Error("Invalid Regex.\n" + error);
                         return;
                     }
-                    var regex = new Regex(treeSearch.Text, RegexOptions.IgnoreCase);
                     foreach (TreeNode node in sceneTreeView.Nodes)
                     {
-                        TreeNodeSearch(regex, node);
+                        TreeNodeSearch(search, node);
                     }
                 }
                 if (treeSrcResults.Count > 0)
@@ -797,25 +793,181 @@ namespace AssetStudio.GUI
             }
         }
 
-        private void TreeNodeSearch(Regex regex, TreeNode treeNode)
+        private void TreeNodeSearch(TextSearch search, TreeNode treeNode)
         {
-            if (regex.IsMatch(treeNode.Text))
+            if (search.IsMatch(treeNode.Text))
             {
                 treeSrcResults.Add(treeNode);
             }
 
             foreach (TreeNode node in treeNode.Nodes)
             {
-                TreeNodeSearch(regex, node);
+                TreeNodeSearch(search, node);
             }
+        }
+
+        private void treeSearchExact_CheckedChanged(object sender, EventArgs e)
+        {
+            // The results found the other way no longer hold
+            treeSrcResults.Clear();
+            nextGObject = 0;
         }
 
         private void sceneTreeView_AfterCheck(object sender, TreeViewEventArgs e)
         {
+            if (settingSceneChecks)
+            {
+                return;
+            }
             foreach (TreeNode childNode in e.Node.Nodes)
             {
                 childNode.Checked = e.Node.Checked;
             }
+        }
+
+        // Set while the scene menu checks or clears many nodes itself, so AfterCheck does not walk each branch again
+        private bool settingSceneChecks;
+
+        private void SetSceneChecks(IEnumerable<TreeNode> nodes, bool value)
+        {
+            sceneTreeView.BeginUpdate();
+            settingSceneChecks = true;
+            try
+            {
+                var stack = new Stack<TreeNode>(nodes);
+                while (stack.Count > 0)
+                {
+                    var node = stack.Pop();
+                    if (node.Checked != value)
+                    {
+                        node.Checked = value;
+                    }
+                    foreach (TreeNode child in node.Nodes)
+                    {
+                        stack.Push(child);
+                    }
+                }
+            }
+            finally
+            {
+                settingSceneChecks = false;
+                sceneTreeView.EndUpdate();
+            }
+        }
+
+        private void sceneTreeView_NodeMouseClick(object sender, TreeNodeMouseClickEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right)
+            {
+                sceneTreeView.SelectedNode = e.Node;
+                FillRelatedAssetsMenu(e.Node);
+                sceneSelectChildrenMenuItem.Enabled = e.Node.Nodes.Count > 0;
+                sceneContextMenu.Show(sceneTreeView, e.Location);
+            }
+        }
+
+        // The assets in the list (as filtered now) that belong to the node's GameObject: the GameObject itself, its
+        // components and their meshes
+        private List<AssetItem> RelatedAssets(TreeNode node)
+        {
+            var gameObject = (node as GameObjectTreeNode)?.gameObject;
+            return visibleAssets.FindAll(x => x.TreeNode == node || (gameObject != null && x.Asset == gameObject));
+        }
+
+        private void FillRelatedAssetsMenu(TreeNode node)
+        {
+            var related = RelatedAssets(node);
+            sceneRelatedAssetsMenuItem.DropDownItems.Clear();
+            sceneRelatedAssetsMenuItem.Enabled = related.Count > 0;
+            if (related.Count == 0)
+            {
+                return;
+            }
+            if (related.Count > 1)
+            {
+                var all = new ToolStripMenuItem("Select all");
+                all.Click += (s, e) => ShowInAssetList(related);
+                sceneRelatedAssetsMenuItem.DropDownItems.Add(all);
+                sceneRelatedAssetsMenuItem.DropDownItems.Add(new ToolStripSeparator());
+            }
+            foreach (var asset in related)
+            {
+                var item = new ToolStripMenuItem($"({asset.TypeString}) {asset.Text}");
+                item.Click += (s, e) => ShowInAssetList(new List<AssetItem> { asset });
+                sceneRelatedAssetsMenuItem.DropDownItems.Add(item);
+            }
+        }
+
+        // Selects the assets in the Asset List tab and shows the first
+        private void ShowInAssetList(List<AssetItem> assets)
+        {
+            var indices = assets.Select(x => visibleAssets.IndexOf(x)).Where(x => x >= 0).ToList();
+            if (indices.Count == 0)
+            {
+                StatusStripUpdate("Those assets are no longer in the list.");
+                return;
+            }
+            tabControl1.SelectedTab = tabPage2;
+            assetListView.BeginUpdate();
+            assetListView.SelectedIndices.Clear();
+            foreach (var index in indices)
+            {
+                assetListView.SelectedIndices.Add(index);
+            }
+            assetListView.EndUpdate();
+            assetListView.EnsureVisible(indices[0]);
+            assetListView.Focus();
+        }
+
+        private void sceneSelectAllMenuItem_Click(object sender, EventArgs e)
+        {
+            SetSceneChecks(sceneTreeView.Nodes.Cast<TreeNode>(), true);
+        }
+
+        // Checks what is under the node but not the node itself or the nodes above it, so "Export selected objects
+        // (split)" exports each child on its own
+        private void sceneSelectChildrenMenuItem_Click(object sender, EventArgs e)
+        {
+            var node = sceneTreeView.SelectedNode;
+            if (node == null)
+            {
+                return;
+            }
+            var upward = new List<TreeNode>();
+            for (var parent = node; parent != null; parent = parent.Parent)
+            {
+                upward.Add(parent);
+            }
+            sceneTreeView.BeginUpdate();
+            settingSceneChecks = true;
+            foreach (var parent in upward)
+            {
+                parent.Checked = false;
+            }
+            settingSceneChecks = false;
+            sceneTreeView.EndUpdate();
+            SetSceneChecks(node.Nodes.Cast<TreeNode>(), true);
+        }
+
+        private void sceneClearSelectionMenuItem_Click(object sender, EventArgs e)
+        {
+            SetSceneChecks(sceneTreeView.Nodes.Cast<TreeNode>(), false);
+        }
+
+        private void sceneExpandAllMenuItem_Click(object sender, EventArgs e)
+        {
+            var node = sceneTreeView.SelectedNode;
+            sceneTreeView.BeginUpdate();
+            sceneTreeView.ExpandAll();
+            sceneTreeView.EndUpdate();
+            node?.EnsureVisible();
+        }
+
+        private void sceneCollapseAllMenuItem_Click(object sender, EventArgs e)
+        {
+            sceneTreeView.BeginUpdate();
+            sceneTreeView.CollapseAll();
+            sceneTreeView.EndUpdate();
         }
 
         private void sceneHierarchy_Click(object sender, EventArgs e)
@@ -870,6 +1022,14 @@ namespace AssetStudio.GUI
             if (e.KeyChar == (char)Keys.Enter)
             {
                 Invoke(new Action(FilterAssetList));
+            }
+        }
+
+        private void listSearchExclude_CheckedChanged(object sender, EventArgs e)
+        {
+            if (!string.IsNullOrEmpty(listSearch.Text))
+            {
+                FilterAssetList();
             }
         }
 
@@ -936,7 +1096,7 @@ namespace AssetStudio.GUI
             {
                 if (tabControl2.SelectedIndex == 1)
                 {
-                    dumpTextBox.Text = DumpAsset(lastSelectedItem.Asset);
+                    ShowDump(lastSelectedItem);
                 }
                 if (enablePreview.Checked)
                 {
@@ -1678,6 +1838,8 @@ namespace AssetStudio.GUI
             textPreviewBox.Visible = false;
             fontPreviewBox.Visible = false;
             glControl.Visible = false;
+            dumpTextBox.Clear();
+            DumpTree.Clear(dumpTreeView);
             lastSelectedItem = null;
             sortColumn = -1;
             reverseSort = false;
@@ -1947,6 +2109,21 @@ namespace AssetStudio.GUI
         {
             ExportAssets(ExportFilter.Filtered, ExportType.Dump);
         }
+        private void dumpJsonAllMenuItem_Click(object sender, EventArgs e)
+        {
+            ExportAssets(ExportFilter.All, ExportType.DumpJSON);
+        }
+
+        private void dumpJsonSelectedMenuItem_Click(object sender, EventArgs e)
+        {
+            ExportAssets(ExportFilter.Selected, ExportType.DumpJSON);
+        }
+
+        private void dumpJsonFilteredMenuItem_Click(object sender, EventArgs e)
+        {
+            ExportAssets(ExportFilter.Filtered, ExportType.DumpJSON);
+        }
+
         private void toolStripMenuItem17_Click(object sender, EventArgs e)
         {
             ExportAssets(ExportFilter.All, ExportType.JSON);
@@ -2047,20 +2224,17 @@ namespace AssetStudio.GUI
             }
             if (!string.IsNullOrEmpty(listSearch.Text))
             {
-                try
+                if (TextSearch.TryCreate(listSearch.Text, false, out var search, out var error))
                 {
-                    Regex.Match("", listSearch.Text, RegexOptions.IgnoreCase);
+                    // Name, container and PathID; with Exclude, the assets that match none of them
+                    var exclude = listSearchExclude.Checked;
+                    visibleAssets = visibleAssets.FindAll(x => search.Keeps(exclude, x.Text, x.SubItems[1].Text, x.SubItems[3].Text));
                 }
-                catch (Exception ex)
+                else
                 {
-                    Logger.Error("Invalid Regex.\n" + ex.Message);
+                    Logger.Error("Invalid Regex.\n" + error);
                     listSearch.Text = "";
                 }
-                var regex = new Regex(listSearch.Text, RegexOptions.IgnoreCase);
-                visibleAssets = visibleAssets.FindAll(
-                    x => regex.IsMatch(x.Text) ||
-                    regex.IsMatch(x.SubItems[1].Text) ||
-                    regex.IsMatch(x.SubItems[3].Text));
             }
             assetListView.VirtualListSize = visibleAssets.Count;
             assetListView.EndUpdate();
@@ -2339,8 +2513,133 @@ namespace AssetStudio.GUI
         {
             if (tabControl2.SelectedIndex == 1 && lastSelectedItem != null)
             {
-                dumpTextBox.Text = DumpAsset(lastSelectedItem.Asset);
+                ShowDump(lastSelectedItem);
             }
+        }
+
+        // The Dump tab: the text dump, or with Options > Show dump as a tree, the same type tree as fields to open
+        private void ShowDump(AssetItem assetItem)
+        {
+            if (!dumpAsTree.Checked)
+            {
+                dumpTextBox.Text = DumpAsset(assetItem.Asset);
+                return;
+            }
+            try
+            {
+                DumpTree.Show(dumpTreeView, DumpAssetTree(assetItem.Asset, assetItem.Text));
+            }
+            catch (Exception ex)
+            {
+                DumpTree.Clear(dumpTreeView);
+                Logger.Error($"Unable to show {assetItem.TypeString} {assetItem.Text} as a tree: {ex.Message}");
+            }
+        }
+
+        private void dumpAsTree_CheckedChanged(object sender, EventArgs e)
+        {
+            var asTree = dumpAsTree.Checked;
+            Properties.Settings.Default.dumpAsTree = asTree;
+            Properties.Settings.Default.Save();
+            dumpTreeView.Visible = asTree;
+            dumpTextBox.Visible = !asTree;
+            // What the other view showed is stale now
+            dumpTextBox.Clear();
+            DumpTree.Clear(dumpTreeView);
+            if (tabControl2.SelectedIndex == 1 && lastSelectedItem != null)
+            {
+                ShowDump(lastSelectedItem);
+            }
+        }
+
+        private void dumpTreeView_BeforeExpand(object sender, TreeViewCancelEventArgs e)
+        {
+            DumpTree.LoadChildren(e.Node);
+        }
+
+        private void dumpTreeView_NodeMouseClick(object sender, TreeNodeMouseClickEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right)
+            {
+                dumpTreeView.SelectedNode = e.Node;
+                var dump = DumpTree.Of(e.Node);
+                dumpTreeCopyNameMenuItem.Enabled = dump != null;
+                dumpTreeCopyValueMenuItem.Enabled = !string.IsNullOrEmpty(dump?.ValueText);
+                dumpTreeContextMenu.Show(dumpTreeView, e.Location);
+            }
+        }
+
+        private void dumpTreeView_NodeMouseDoubleClick(object sender, TreeNodeMouseClickEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                DumpTree.ShowMore(e.Node);
+            }
+        }
+
+        private void dumpTreeView_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter && DumpTree.ShowMore(dumpTreeView.SelectedNode))
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+            else if (e.Control && e.KeyCode == Keys.C && dumpTreeView.SelectedNode != null)
+            {
+                CopyToClipboard(dumpTreeView.SelectedNode.Text);
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+        }
+
+        private static void CopyToClipboard(string text)
+        {
+            if (!string.IsNullOrEmpty(text))
+            {
+                Clipboard.SetDataObject(text);
+            }
+        }
+
+        private void dumpTreeCopyMenuItem_Click(object sender, EventArgs e)
+        {
+            CopyToClipboard(dumpTreeView.SelectedNode?.Text);
+        }
+
+        private void dumpTreeCopyNameMenuItem_Click(object sender, EventArgs e)
+        {
+            CopyToClipboard(DumpTree.Of(dumpTreeView.SelectedNode)?.Name);
+        }
+
+        private void dumpTreeCopyValueMenuItem_Click(object sender, EventArgs e)
+        {
+            CopyToClipboard(DumpTree.Of(dumpTreeView.SelectedNode)?.ValueText);
+        }
+
+        private const int DumpTreeExpandBudget = 20000;
+
+        private void dumpTreeExpandAllMenuItem_Click(object sender, EventArgs e)
+        {
+            if (dumpTreeView.Nodes.Count > 0 && !DumpTree.ExpandAll(dumpTreeView.Nodes[0], DumpTreeExpandBudget))
+            {
+                StatusStripUpdate($"Expanded about {DumpTreeExpandBudget:N0} fields: open the rest one by one.");
+            }
+        }
+
+        private void dumpTreeCollapseAllMenuItem_Click(object sender, EventArgs e)
+        {
+            dumpTreeView.BeginUpdate();
+            dumpTreeView.CollapseAll();
+            // Keep the object's own fields in sight
+            if (dumpTreeView.Nodes.Count > 0)
+            {
+                dumpTreeView.Nodes[0].Expand();
+            }
+            dumpTreeView.EndUpdate();
+        }
+
+        private void dumpTreeShowTextMenuItem_Click(object sender, EventArgs e)
+        {
+            dumpAsTree.Checked = false;
         }
         private void enableResolveDependencies_CheckedChanged(object sender, EventArgs e)
         {

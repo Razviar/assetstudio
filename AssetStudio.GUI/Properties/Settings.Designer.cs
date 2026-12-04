@@ -592,6 +592,18 @@ namespace AssetStudio.GUI.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool dumpAsTree {
+            get {
+                return ((bool)(this["dumpAsTree"]));
+            }
+            set {
+                this["dumpAsTree"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
         public bool upgradeRequired {
             get {
