@@ -519,6 +519,18 @@ namespace AssetStudio.CLI
             return true;
         }
 
+        // --export_type DumpJSON: any asset's type-tree fields as JSON (DumpJson). A MonoBehaviour without a type tree
+        // takes its fields from --dummy_dlls, as the Convert export does.
+        public static bool ExportDumpJSONFile(AssetItem item, string exportPath)
+        {
+            if (item.Asset is MonoBehaviour)
+                return ExportMonoBehaviour(item, exportPath);
+            if (!TryExportFile(exportPath, item, ".json", out var exportFullPath))
+                return false;
+            File.WriteAllText(exportFullPath, DumpJson.Serialize(item.Asset));
+            return true;
+        }
+
         // A name that, with its extension, is too long is now cut to fit, the same on every run, where a name of
         // 260 characters or more used to get a random name: see ExportPaths.FixFileName
         public static string FixFileName(string str, string extension = "")

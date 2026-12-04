@@ -88,6 +88,10 @@ namespace AssetStudio.GUI
             toolStripMenuItem7 = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem8 = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem9 = new System.Windows.Forms.ToolStripMenuItem();
+            dumpJsonMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpJsonAllMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpJsonSelectedMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            dumpJsonFilteredMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem16 = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem17 = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem24 = new System.Windows.Forms.ToolStripMenuItem();
@@ -520,7 +524,7 @@ namespace AssetStudio.GUI
             // 
             // exportToolStripMenuItem
             // 
-            exportToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { exportAllAssetsMenuItem, exportSelectedAssetsMenuItem, exportFilteredAssetsMenuItem, toolStripSeparator3, exportAnimatorWithSelectedAnimationClipToolStripMenuItem, toolStripSeparator4, toolStripMenuItem2, toolStripMenuItem3, toolStripMenuItem16, toolStripSeparator2, toolStripMenuItem10, sceneHierarchy });
+            exportToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { exportAllAssetsMenuItem, exportSelectedAssetsMenuItem, exportFilteredAssetsMenuItem, toolStripSeparator3, exportAnimatorWithSelectedAnimationClipToolStripMenuItem, toolStripSeparator4, toolStripMenuItem2, toolStripMenuItem3, dumpJsonMenuItem, toolStripMenuItem16, toolStripSeparator2, toolStripMenuItem10, sceneHierarchy });
             exportToolStripMenuItem.Name = "exportToolStripMenuItem";
             exportToolStripMenuItem.Size = new System.Drawing.Size(53, 20);
             exportToolStripMenuItem.Text = "Export";
@@ -618,7 +622,36 @@ namespace AssetStudio.GUI
             toolStripMenuItem9.Size = new System.Drawing.Size(152, 22);
             toolStripMenuItem9.Text = "Filtered assets";
             toolStripMenuItem9.Click += toolStripMenuItem9_Click;
-            // 
+            //
+            // dumpJsonMenuItem
+            //
+            dumpJsonMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { dumpJsonAllMenuItem, dumpJsonSelectedMenuItem, dumpJsonFilteredMenuItem });
+            dumpJsonMenuItem.Name = "dumpJsonMenuItem";
+            dumpJsonMenuItem.Size = new System.Drawing.Size(266, 22);
+            dumpJsonMenuItem.Text = "Dump (JSON)";
+            dumpJsonMenuItem.ToolTipText = "The Dump export's fields as JSON, for any type";
+            //
+            // dumpJsonAllMenuItem
+            //
+            dumpJsonAllMenuItem.Name = "dumpJsonAllMenuItem";
+            dumpJsonAllMenuItem.Size = new System.Drawing.Size(152, 22);
+            dumpJsonAllMenuItem.Text = "All assets";
+            dumpJsonAllMenuItem.Click += dumpJsonAllMenuItem_Click;
+            //
+            // dumpJsonSelectedMenuItem
+            //
+            dumpJsonSelectedMenuItem.Name = "dumpJsonSelectedMenuItem";
+            dumpJsonSelectedMenuItem.Size = new System.Drawing.Size(152, 22);
+            dumpJsonSelectedMenuItem.Text = "Selected assets";
+            dumpJsonSelectedMenuItem.Click += dumpJsonSelectedMenuItem_Click;
+            //
+            // dumpJsonFilteredMenuItem
+            //
+            dumpJsonFilteredMenuItem.Name = "dumpJsonFilteredMenuItem";
+            dumpJsonFilteredMenuItem.Size = new System.Drawing.Size(152, 22);
+            dumpJsonFilteredMenuItem.Text = "Filtered assets";
+            dumpJsonFilteredMenuItem.Click += dumpJsonFilteredMenuItem_Click;
+            //
             // toolStripMenuItem16
             // 
             toolStripMenuItem16.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { toolStripMenuItem17, toolStripMenuItem24, toolStripMenuItem25 });
@@ -1768,6 +1801,10 @@ namespace AssetStudio.GUI
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem19;
         private System.Windows.Forms.ToolStripComboBox specifyGame;
         private System.Windows.Forms.ToolStripComboBox specifyAIVersion;
+        private System.Windows.Forms.ToolStripMenuItem dumpJsonMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpJsonAllMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpJsonSelectedMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem dumpJsonFilteredMenuItem;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem16;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem17;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItem24;

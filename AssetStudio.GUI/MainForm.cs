@@ -2109,6 +2109,21 @@ namespace AssetStudio.GUI
         {
             ExportAssets(ExportFilter.Filtered, ExportType.Dump);
         }
+        private void dumpJsonAllMenuItem_Click(object sender, EventArgs e)
+        {
+            ExportAssets(ExportFilter.All, ExportType.DumpJSON);
+        }
+
+        private void dumpJsonSelectedMenuItem_Click(object sender, EventArgs e)
+        {
+            ExportAssets(ExportFilter.Selected, ExportType.DumpJSON);
+        }
+
+        private void dumpJsonFilteredMenuItem_Click(object sender, EventArgs e)
+        {
+            ExportAssets(ExportFilter.Filtered, ExportType.DumpJSON);
+        }
+
         private void toolStripMenuItem17_Click(object sender, EventArgs e)
         {
             ExportAssets(ExportFilter.All, ExportType.JSON);

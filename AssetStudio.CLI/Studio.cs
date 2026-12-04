@@ -474,6 +474,9 @@ namespace AssetStudio.CLI
                             case ExportType.JSON:
                                 exported = ExportJSONFile(asset, exportPath);
                                 break;
+                            case ExportType.DumpJSON:
+                                exported = ExportDumpJSONFile(asset, exportPath);
+                                break;
                         }
 
                         if (exported)

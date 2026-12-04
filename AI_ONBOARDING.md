@@ -146,6 +146,7 @@ Unity 6 is `version[0] >= 6000`; 2023 is the year before it.
 - Whether a type is exported at all follows its own export setting (`ClassIDType.X.CanExport()`) in `Studio.ProcessAssetData`, as in the GUI. Fonts used to follow GameObject's setting, so `--types Font` exported nothing.
 - `--extract` only unpacks bundles (`Studio.ExtractFolder` / `ExtractFile`) into `<file>_unpacked` folders, as the GUI's Extract menu does. `--max_export_tasks` sets the parallel export count (0: one per CPU core); the GUI has it as "Export tasks".
 - `--export_type JSON` writes the type-tree JSON (the same as `Convert` for a MonoBehaviour), and `Dump` writes the type-tree text.
+- `--export_type DumpJSON` (GUI: Export → Dump (JSON)) writes every type's type-tree fields as JSON through `DumpJson.Serialize` (AssetStudio), serialized as a MonoBehaviour's JSON is; a MonoBehaviour goes through `ExportMonoBehaviour`, so its file is the Convert export's. An object without a type tree falls back to the `JSON` export's reflection JSON. Add new `ExportType` values at the end of the enum, and never change what an existing export type writes: scripts depend on the files.
 
 ---
 
