@@ -119,6 +119,53 @@ namespace AssetStudio.Tests
         }
 
         [Fact]
+        public void AFileWithoutExtension_IsReservedAsAFile()
+        {
+            File.WriteAllText(Path.Combine(dir, "README"), "");
+            Directory.CreateDirectory(Path.Combine(dir, "Shared"));
+
+            // Before, an empty extension always meant a folder: --overwrite could not replace README
+            Assert.True(ExportPaths.TryReserve(dir, "README", "", false, true, false, out var readme));
+            Assert.Equal(Path.Combine(dir, "README"), readme);
+            Assert.False(ExportPaths.TryReserve(dir, "Shared", "", false, true, false, out _));
+            Assert.Equal((0, 1), ExportPaths.SkipCounts);
+        }
+
+        [Theory]
+        [InlineData("..")]
+        [InlineData(".")]
+        [InlineData("...")]
+        [InlineData("../elsewhere")]
+        [InlineData("sub/name")]
+        public void ANameThatIsNotAFileOfTheFolder_IsRefused(string name)
+        {
+            Assert.False(ExportPaths.TryReserve(dir, name, "", true, true, true, out _));
+            Assert.False(ExportPaths.TryReserve(dir, name, "", true, true, false, out _));
+            Assert.Equal((0, 0), ExportPaths.SkipCounts);
+        }
+
+        [Fact]
+        public void NumberedDuplicates_StayWithinTheLengthWindowsTakes()
+        {
+            var name = ExportPaths.FixFileName(new string('a', 400), ".png");
+            Assert.True(ExportPaths.TryReserve(dir, name, ".png", true, false, false, out var first));
+            Assert.True(ExportPaths.TryReserve(dir, name, ".png", true, false, false, out var second));
+            Assert.NotEqual(first, second);
+            Assert.True(Path.GetFileName(first).Length <= ExportPaths.MaxNameLength);
+            Assert.True(Path.GetFileName(second).Length <= ExportPaths.MaxNameLength);
+            Assert.EndsWith(" (1).png", second);
+            File.WriteAllText(second, "written");
+            Assert.Equal("written", File.ReadAllText(second));
+        }
+
+        [Fact]
+        public void CharactersWindowsRejects_InAnExtension_BecomeUnderscores()
+        {
+            Assert.True(ExportPaths.TryReserve(dir, "Clip", ".b:c", false, out var path));
+            Assert.Equal(Path.Combine(dir, "Clip.b_c"), path);
+        }
+
+        [Fact]
         public void SkipCounts_TellASameNameFromAnExistingFile()
         {
             File.WriteAllText(Path.Combine(dir, "Old.png"), "");

@@ -33,10 +33,18 @@ namespace AssetStudio.CLI
         public static bool OverwriteExisting = false;
         // From --drop_alpha: see ImageExtensions.WriteToStream
         public static bool DropAlpha = false;
+        // From --filename_format: see ExportPaths.FileName
+        public static FileNameFormat FileNameFormat = FileNameFormat.Name;
+        // From --strip_prefix: see ExportPaths.StripPrefix
+        public static string StripPrefix = null;
+        // From --max_export_tasks; 0 is one per CPU core
+        public static int MaxExportTasks = 0;
         public static AssetsManager assetsManager = new AssetsManager() { ResolveDependencies = false };
         public static AssemblyLoader assemblyLoader = new AssemblyLoader();
         public static List<AssetItem> exportableAssets = new List<AssetItem>();
 
+        // --extract: each file of the folder is unpacked into the same relative folder under savePath. A file that
+        // fails is logged and the others are still unpacked.
         public static int ExtractFolder(string path, string savePath)
         {
             int extractedCount = 0;
@@ -44,9 +52,18 @@ namespace AssetStudio.CLI
             for (int i = 0; i < files.Length; i++)
             {
                 var file = files[i];
-                var fileOriPath = Path.GetDirectoryName(file);
-                var fileSavePath = fileOriPath.Replace(path, savePath);
-                extractedCount += ExtractFile(file, fileSavePath);
+                // Not string.Replace(path, savePath): with a trailing separator on path, a file at the top of the
+                // folder was unpacked next to itself, into the input folder
+                var relativeFolder = Path.GetRelativePath(path, Path.GetDirectoryName(file));
+                var fileSavePath = relativeFolder == "." ? savePath : Path.Combine(savePath, relativeFolder);
+                try
+                {
+                    extractedCount += ExtractFile(file, fileSavePath);
+                }
+                catch (Exception e)
+                {
+                    Logger.Error($"Unable to unpack \"{file}\": {e.Message}");
+                }
             }
             return extractedCount;
         }
@@ -185,13 +202,14 @@ namespace AssetStudio.CLI
             int extractedCount = 0;
             foreach (var file in fileList)
             {
-                var filePath = Path.Combine(extractPath, file.path);
+                // The inner path comes from the file: keep it inside extractPath, as container folders are kept
+                var filePath = Path.Combine(extractPath, ExportPaths.SafeRelativePath(file.path));
                 var fileDirectory = Path.GetDirectoryName(filePath);
                 if (!Directory.Exists(fileDirectory))
                 {
                     Directory.CreateDirectory(fileDirectory);
                 }
-                if (!File.Exists(filePath))
+                if (OverwriteExisting || !File.Exists(filePath))
                 {
                     using (var fileStream = File.Create(filePath))
                     {
@@ -233,7 +251,7 @@ namespace AssetStudio.CLI
             }
         }
 
-        public static void BuildAssetData(ClassIDType[] typeFilters, Regex[] nameFilters, Regex[] containerFilters, ref int i)
+        public static void BuildAssetData(AssetFilter filter, ref int i)
         {
             var objectAssetItemDic = new Dictionary<Object, AssetItem>();
             var mihoyoBinDataNames = new List<(PPtr<Object>, string)>();
@@ -274,13 +292,7 @@ namespace AssetStudio.CLI
                 }
             }
 
-            var matches = exportableAssets.Where(x =>
-            {
-                var isMatchRegex = nameFilters.IsNullOrEmpty() || nameFilters.Any(y => y.IsMatch(x.Text));
-                var isFilteredType = typeFilters.IsNullOrEmpty() || typeFilters.Contains(x.Type);
-                var isContainerMatch = containerFilters.IsNullOrEmpty() || containerFilters.Any(y => y.IsMatch(x.Container));
-                return isMatchRegex && isFilteredType && isContainerMatch;
-            }).ToArray();
+            var matches = exportableAssets.Where(x => filter.Matches(x.Text, x.Container, x.Type, x.m_PathID)).ToArray();
             exportableAssets.Clear();
             exportableAssets.AddRange(matches);
         }
@@ -342,12 +354,15 @@ namespace AssetStudio.CLI
                         containers.Add((m_Container.Value, m_Container.Key));
                     }
 
-                    exportable = ClassIDType.GameObject.CanExport();
+                    // Each type by its own export setting, as the GUI does: AnimationClip followed Font's,
+                    // Font GameObject's (off by default, so "--types Font" exported no fonts), and
+                    // ResourceManager GameObject's
+                    exportable = ClassIDType.ResourceManager.CanExport();
                     break;
                 case Mesh _ when ClassIDType.Mesh.CanExport():
                 case TextAsset _ when ClassIDType.TextAsset.CanExport():
-                case AnimationClip _ when ClassIDType.Font.CanExport():
-                case Font _ when ClassIDType.GameObject.CanExport():
+                case AnimationClip _ when ClassIDType.AnimationClip.CanExport():
+                case Font _ when ClassIDType.Font.CanExport():
                 case MovieTexture _ when ClassIDType.MovieTexture.CanExport():
                 case Sprite _ when ClassIDType.Sprite.CanExport():
                 case Material _ when ClassIDType.Material.CanExport():
@@ -376,7 +391,7 @@ namespace AssetStudio.CLI
 
             var parallelOptions = new ParallelOptions
             {
-                MaxDegreeOfParallelism = Environment.ProcessorCount
+                MaxDegreeOfParallelism = MaxExportTasks > 0 ? MaxExportTasks : Environment.ProcessorCount
             };
 
             string ExportPathOf(AssetItem asset)
@@ -390,7 +405,13 @@ namespace AssetStudio.CLI
                     case AssetGroupOption.ByContainer: //container path
                         if (!string.IsNullOrEmpty(asset.Container))
                         {
-                            exportPath = Path.HasExtension(asset.Container) ? Path.Combine(savePath, Path.GetDirectoryName(asset.Container)) : Path.Combine(savePath, asset.Container);
+                            // Each folder name made safe, and never outside savePath (see ExportPaths.ContainerFolder)
+                            exportPath = Path.Combine(savePath, ExportPaths.ContainerFolder(asset.Container, StripPrefix));
+                            if (!ExportPaths.IsInside(savePath, exportPath))
+                            {
+                                Logger.Warning($"{asset.TypeString} {asset.Text}: its container \"{asset.Container}\" would leave the output folder, exported by type instead");
+                                exportPath = Path.Combine(savePath, asset.TypeString);
+                            }
                         }
                         else
                         {
@@ -422,7 +443,7 @@ namespace AssetStudio.CLI
             // different names still export in parallel.
             var sameNameGroups = toExportAssets
                 .Select(asset => (asset, exportPath: ExportPathOf(asset)))
-                .GroupBy(x => x.exportPath + "|" + FixFileName(x.asset.Text), StringComparer.OrdinalIgnoreCase)
+                .GroupBy(x => x.exportPath + "|" + ExportPaths.FileName(x.asset.Text, x.asset.m_PathID, FileNameFormat), StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
             Parallel.ForEach(sameNameGroups, parallelOptions, group =>
@@ -523,6 +544,34 @@ namespace AssetStudio.CLI
         public static TypeTree MonoBehaviourToTypeTree(MonoBehaviour m_MonoBehaviour)
         {
             return m_MonoBehaviour.ConvertToTypeTree(assemblyLoader);
+        }
+    }
+
+    /// <summary>
+    /// Which loaded assets a run exports. An asset is exported when it passes every filter given: its type is
+    /// one of --types, its name matches one of --names, its container one of --containers, its PathID is one
+    /// of --path_ids, and its name matches none of --exclude_names nor its container any of --exclude_containers.
+    /// A filter not given lets every asset through.
+    /// </summary>
+    internal sealed class AssetFilter
+    {
+        public ClassIDType[] Types = Array.Empty<ClassIDType>();
+        public Regex[] Names = Array.Empty<Regex>();
+        public Regex[] Containers = Array.Empty<Regex>();
+        public Regex[] ExcludeNames = Array.Empty<Regex>();
+        public Regex[] ExcludeContainers = Array.Empty<Regex>();
+        public HashSet<long> PathIDs = new HashSet<long>();
+
+        public bool Matches(string name, string container, ClassIDType type, long pathID)
+        {
+            name ??= string.Empty;
+            container ??= string.Empty;
+            return (Types.IsNullOrEmpty() || Types.Contains(type))
+                && (Names.IsNullOrEmpty() || Names.Any(x => x.IsMatch(name)))
+                && (Containers.IsNullOrEmpty() || Containers.Any(x => x.IsMatch(container)))
+                && (PathIDs == null || PathIDs.Count == 0 || PathIDs.Contains(pathID))
+                && (ExcludeNames.IsNullOrEmpty() || !ExcludeNames.Any(x => x.IsMatch(name)))
+                && (ExcludeContainers.IsNullOrEmpty() || !ExcludeContainers.Any(x => x.IsMatch(container)));
         }
     }
 }

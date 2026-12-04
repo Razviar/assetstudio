@@ -538,10 +538,13 @@ namespace AssetStudio.GUI
                 int i = 0;
                 Progress.Reset();
 
+                // The maxExportTasks setting ("Export tasks" in Export options); 0 is one per CPU core
+                var maxExportTasks = Properties.Settings.Default.maxExportTasks;
                 var parallelOptions = new ParallelOptions
                 {
-                    MaxDegreeOfParallelism = Environment.ProcessorCount
+                    MaxDegreeOfParallelism = maxExportTasks > 0 ? maxExportTasks : Environment.ProcessorCount
                 };
+                var nameFormat = NameFormat;
 
                 string ExportPathOf(AssetItem asset)
                 {
@@ -554,7 +557,13 @@ namespace AssetStudio.GUI
                         case AssetGroupOption.ByContainer: //container path
                             if (!string.IsNullOrEmpty(asset.Container))
                             {
-                                exportPath = Path.HasExtension(asset.Container) ? Path.Combine(savePath, Path.GetDirectoryName(asset.Container)) : Path.Combine(savePath, asset.Container);
+                                // Each folder name made safe, and never outside savePath (see ExportPaths.ContainerFolder)
+                                exportPath = Path.Combine(savePath, ExportPaths.ContainerFolder(asset.Container));
+                                if (!ExportPaths.IsInside(savePath, exportPath))
+                                {
+                                    Logger.Warning($"{asset.TypeString} {asset.Text}: its container \"{asset.Container}\" would leave the output folder, exported by type instead");
+                                    exportPath = Path.Combine(savePath, asset.TypeString);
+                                }
                             }
                             else
                             {
@@ -584,7 +593,7 @@ namespace AssetStudio.GUI
                 // different names still export in parallel.
                 var sameNameGroups = toExportAssets
                     .Select(asset => (asset, exportPath: ExportPathOf(asset)))
-                    .GroupBy(x => x.exportPath + "|" + FixFileName(x.asset.Text), StringComparer.OrdinalIgnoreCase)
+                    .GroupBy(x => x.exportPath + "|" + ExportPaths.FileName(x.asset.Text, x.asset.m_PathID, nameFormat), StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
                 Parallel.ForEach(sameNameGroups, parallelOptions, group =>

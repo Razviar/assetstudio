@@ -76,14 +76,7 @@ namespace AssetStudio.CLI
         public static bool ExportTextAsset(AssetItem item, string exportPath)
         {
             var m_TextAsset = (TextAsset)(item.Asset);
-            var extension = ".txt";
-            if (Properties.Settings.Default.restoreExtensionName)
-            {
-                if (!string.IsNullOrEmpty(item.Container))
-                {
-                    extension = Path.GetExtension(item.Container);
-                }
-            }
+            var extension = ExportPaths.TextAssetExtension(item.Text, item.Container, Properties.Settings.Default.restoreExtensionName);
             if (!TryExportFile(exportPath, item, extension, out var exportFullPath))
                 return false;
             File.WriteAllBytes(exportFullPath, m_TextAsset.m_Script);
@@ -297,10 +290,12 @@ namespace AssetStudio.CLI
             return true;
         }
 
-        // Reserves the output path (exports run in parallel): see ExportPaths
+        // Reserves the output path (exports run in parallel): see ExportPaths. The name follows --filename_format;
+        // a file without an extension is still reserved as a file.
         private static bool TryExportFile(string dir, AssetItem item, string extension, out string fullPath)
         {
-            if (!ExportPaths.TryReserve(dir, FixFileName(item.Text), extension, Studio.AllowDuplicates, Studio.OverwriteExisting, out fullPath))
+            var name = ExportPaths.FileName(item.Text, item.m_PathID, Studio.FileNameFormat, extension);
+            if (!ExportPaths.TryReserve(dir, name, extension, Studio.AllowDuplicates, Studio.OverwriteExisting, false, out fullPath))
             {
                 return false;
             }
@@ -310,7 +305,8 @@ namespace AssetStudio.CLI
 
         private static bool TryExportFolder(string dir, AssetItem item, out string fullPath)
         {
-            return ExportPaths.TryReserve(dir, FixFileName(item.Text), "", Studio.AllowDuplicates, Studio.OverwriteExisting, out fullPath);
+            var name = ExportPaths.FileName(item.Text, item.m_PathID, Studio.FileNameFormat);
+            return ExportPaths.TryReserve(dir, name, "", Studio.AllowDuplicates, Studio.OverwriteExisting, true, out fullPath);
         }
 
         public static bool ExportAnimationClip(AssetItem item, string exportPath)
@@ -400,7 +396,7 @@ namespace AssetStudio.CLI
                     ExportJSONFile(matItem, materialExportPath);
                 }
             }
-            exportPath = exportPath + FixFileName(gameObject.m_Name) + ".fbx";
+            exportPath = exportPath + FixFileName(gameObject.m_Name, ".fbx") + ".fbx";
             ExportFbx(convert, exportPath);
             return true;
         }
@@ -493,10 +489,11 @@ namespace AssetStudio.CLI
             return true;
         }
 
-        public static string FixFileName(string str)
+        // A name that, with its extension, is too long is now cut to fit, the same on every run, where a name of
+        // 260 characters or more used to get a random name: see ExportPaths.FixFileName
+        public static string FixFileName(string str, string extension = "")
         {
-            if (str.Length >= 260) return Path.GetRandomFileName();
-            return Path.GetInvalidFileNameChars().Aggregate(str, (current, c) => current.Replace(c, '_'));
+            return ExportPaths.FixFileName(str, extension);
         }
     }
 }

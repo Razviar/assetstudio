@@ -11,6 +11,11 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 - The GUI has a new look, light or dark: **Options → Theme** follows Windows or picks one. Lists, menus, tabs and dialogs are redrawn flat, the preview shows transparency over a checkerboard, and the layout scales with high-DPI displays.
 - **Export images without alpha**, **Allow duplicate names** and **Overwrite existing files** moved from the Options menu into **Options → Export options**, under Output, next to the other export settings.
 - Files and folders given to `AssetStudio.GUI.exe` on the command line are loaded at start, and the title bar shows the version.
+- CLI: `--types Font` exports fonts. Each type now follows its own export setting, as in the GUI; fonts used to follow GameObject's setting, which is off.
+- CLI: `--exclude_names` and `--exclude_containers` leave out the assets that match, and `--path_ids` exports only the PathIDs given, matched exactly.
+- `--filename_format Name|Name_PathID|PathID` (CLI) and **File names** in **Options → Export options** (GUI) name files `name @PathID`, or by PathID alone.
+- CLI: `--strip_prefix` takes a start off container folders with `--group_assets ByContainer`. `--extract` only unpacks bundles. `--max_export_tasks` (GUI: **Export tasks**) sets how many assets export at once.
+- Grouping by container: a `:` in a container no longer stops the export, and `..` or a rooted container no longer writes outside the output folder. A name too long for Windows is shortened the same way on every run, and a TextAsset with no extension anywhere is written as `.txt`.
 
 **2.6.2**
 
@@ -131,6 +136,7 @@ With the default export type (`Convert`):
 
 - When several assets share a name, only the first is exported. With **Allow duplicate names** (GUI, Options → Export options) or `--allow_duplicates` (CLI), the others are exported as `name (1)`, `name (2)`... in the same order on every run.
 - A file already in the output folder is kept and its asset skipped. With **Overwrite existing files** (GUI, Options → Export options) or `--overwrite` (CLI), files an earlier export left are replaced. Assets of the same export still never replace one another.
+- File and folder names change only where they would fail or leave the output folder: characters Windows rejects become `_`, a name longer than 255 characters with its extension is cut and ends in `~` and a hash, and container folders stay inside the output folder. `--filename_format` / **File names** can add the PathID (`name @123`) or use it alone.
 - The line after an export says how many assets were skipped for each reason: a name taken by another asset, a file already there, or nothing to export (or an error, which the log shows).
 
 ---
@@ -156,6 +162,15 @@ AssetStudio.CLI.exe "D:\Game\aa" "D:\Out" --game Normal --unity_version 6000.0.5
 
 # One MonoBehaviour by name, as JSON, quiet log, with IL2CPP dummy DLLs
 AssetStudio.CLI.exe "D:\Game\data.bundle" "D:\Out" --game Normal --types MonoBehaviour --names "^Title Shared Data$" --export_type JSON --dummy_dlls "D:\Game\DummyDll" --logger_flags Warning,Error
+
+# Card art without the masks, PathIDs in the names, container folders without their common start
+AssetStudio.CLI.exe "D:\Game\aa" "D:\Out" --game Normal --types Sprite Texture2D --group_assets ByContainer --strip_prefix "assets/baked" --exclude_names "_mask$" --filename_format Name_PathID
+
+# Two assets by PathID (negative ids work; values can also be joined with ',' or listed in a file)
+AssetStudio.CLI.exe "D:\Game\aa" "D:\Out" --game Normal --path_ids -7667706610397469283 -5612407144788948367
+
+# Unpack the bundles only
+AssetStudio.CLI.exe "D:\Game\aa" "D:\Unpacked" --game Normal --extract
 ```
 
 The CLI exits with code **0** when it ran, and **1** when it could not:
@@ -185,6 +200,9 @@ Options:
   --types <Texture2D|Shader:Parse|Sprite:Both|etc..>     Specify unity class type(s)
   --names <names>                                        Name regex filter(s), case-insensitive, matching anywhere in the name. Each value is a regex, or a file with one regex per line.
   --containers <containers>                              Container regex filter(s), case-insensitive, matching anywhere in the container. Each value is a regex, or a file with one regex per line.
+  --exclude_names <exclude_names>                        Leave out assets whose name matches any of these regexes, taken as --names takes them.
+  --exclude_containers <exclude_containers>              Leave out assets whose container matches any of these regexes, taken as --containers takes them.
+  --path_ids <path_ids>                                  Export only the assets with these PathIDs, matched exactly. Give several as separate values or joined with ','. A value can also be a file with one PathID per line.
   --game <see --help> (REQUIRED)                         Specify Game.
   --key_index <see --help>                               Specify key index. [default: 0]
   --map_op <All|AssetMap|Both|CABMap|Load|None>          Specify which map to build. [default: None]
@@ -192,14 +210,18 @@ Options:
   --map_name <map_name>                                  Specify AssetMap file name. [default: assets_map]
   --unity_version <unity_version>                        Specify Unity version.
   --group_assets <ByContainer|BySource|ByType|None>      Specify how exported assets should be grouped. [default: ByType]
+  --strip_prefix <prefix>                                With --group_assets ByContainer, leave this start off each container's folders: "assets/art" puts assets/art/cards/x.png in cards. '/' and '\' are alike and case is ignored. A container that does not start with it keeps its whole path.
   --export_type <Convert|Dump|JSON|Raw>                  Specify how assets should be exported. [default: Convert]
   --image_format <Bmp|Jpeg|Png|Tga>                      Specify texture export format for Texture2D and Sprite assets (Png, Jpeg, Bmp, Tga). [default: Png]
+  --filename_format <Name|Name_PathID|PathID>            Name exported files after the asset's name, its name and PathID ("name @123"), or its PathID alone. [default: Name]
   --key <key>                                            XOR key to decrypt MiHoYoBinData.
   --ai_file <ai_file>                                    Specify asset_index json file path (to recover GI containers).
   --dummy_dlls <dummy_dlls>                              Specify DummyDll path.
   --allow_duplicates                                     Export assets that share a name as "name (n)" instead of skipping them (also the allowDuplicates setting in the config).
   --overwrite                                            Replace files an earlier export left in the output folder instead of skipping those assets. Assets of this run never replace one another.
   --drop_alpha                                           Write Texture2D and Sprite images without their alpha channel, every pixel opaque. For textures whose alpha is a mask for a shader rather than transparency: the image then shows the colour stored under it, as a Jpeg does.
+  --max_export_tasks <count>                             How many assets are exported at once. 0 uses one per CPU core. [default: 0]
+  --extract                                              Only unpack the input's bundles (and web, blk and block files) into the output folder, each into a <file>_unpacked folder of its inner files. Nothing is exported, and the filters do not apply.
   --version                                              Show version information
   -?, -h, --help                                         Show help and usage information
 ```

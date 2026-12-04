@@ -76,14 +76,7 @@ namespace AssetStudio.GUI
         public static bool ExportTextAsset(AssetItem item, string exportPath)
         {
             var m_TextAsset = (TextAsset)(item.Asset);
-            var extension = ".txt";
-            if (Properties.Settings.Default.restoreExtensionName)
-            {
-                if (!string.IsNullOrEmpty(item.Container))
-                {
-                    extension = Path.GetExtension(item.Container);
-                }
-            }
+            var extension = ExportPaths.TextAssetExtension(item.Text, item.Container, Properties.Settings.Default.restoreExtensionName);
             if (!TryExportFile(exportPath, item, extension, out var exportFullPath))
                 return false;
             File.WriteAllBytes(exportFullPath, m_TextAsset.m_Script);
@@ -297,10 +290,22 @@ namespace AssetStudio.GUI
             return true;
         }
 
-        // Reserves the output path (exports run in parallel): see ExportPaths
+        // The fileNameFormat setting ("File names" in Export options), Name when it holds no FileNameFormat
+        public static FileNameFormat NameFormat
+        {
+            get
+            {
+                var format = (FileNameFormat)Properties.Settings.Default.fileNameFormat;
+                return System.Enum.IsDefined(format) ? format : FileNameFormat.Name;
+            }
+        }
+
+        // Reserves the output path (exports run in parallel): see ExportPaths. The name follows the fileNameFormat
+        // setting; a file without an extension is still reserved as a file.
         private static bool TryExportFile(string dir, AssetItem item, string extension, out string fullPath)
         {
-            if (!ExportPaths.TryReserve(dir, FixFileName(item.Text), extension, Properties.Settings.Default.allowDuplicates, Properties.Settings.Default.overwriteExisting, out fullPath))
+            var name = ExportPaths.FileName(item.Text, item.m_PathID, NameFormat, extension);
+            if (!ExportPaths.TryReserve(dir, name, extension, Properties.Settings.Default.allowDuplicates, Properties.Settings.Default.overwriteExisting, false, out fullPath))
             {
                 return false;
             }
@@ -310,7 +315,8 @@ namespace AssetStudio.GUI
 
         private static bool TryExportFolder(string dir, AssetItem item, out string fullPath)
         {
-            return ExportPaths.TryReserve(dir, FixFileName(item.Text), "", Properties.Settings.Default.allowDuplicates, Properties.Settings.Default.overwriteExisting, out fullPath);
+            var name = ExportPaths.FileName(item.Text, item.m_PathID, NameFormat);
+            return ExportPaths.TryReserve(dir, name, "", Properties.Settings.Default.allowDuplicates, Properties.Settings.Default.overwriteExisting, true, out fullPath);
         }
 
         public static bool ExportAnimationClip(AssetItem item, string exportPath)
@@ -330,7 +336,7 @@ namespace AssetStudio.GUI
             if (!TryExportFolder(exportPath, item, out var exportFullPath))
                 return false;
 
-            exportFullPath = Path.Combine(exportFullPath, FixFileName(item.Text) + ".fbx");
+            exportFullPath = Path.Combine(exportFullPath, FixFileName(item.Text, ".fbx") + ".fbx");
             var m_Animator = (Animator)item.Asset;
             var options = new ModelConverter.Options()
             {
@@ -399,7 +405,7 @@ namespace AssetStudio.GUI
                     ExportJSONFile(matItem, materialExportPath);
                 }
             }
-            exportPath = exportPath + FixFileName(gameObject.m_Name) + ".fbx";
+            exportPath = exportPath + FixFileName(gameObject.m_Name, ".fbx") + ".fbx";
             ExportFbx(convert, exportPath);
             return true;
         }
@@ -526,10 +532,11 @@ namespace AssetStudio.GUI
             return true;
         }
 
-        public static string FixFileName(string str)
+        // A name that, with its extension, is too long is now cut to fit, the same on every run, where a name of
+        // 260 characters or more used to get a random name: see ExportPaths.FixFileName
+        public static string FixFileName(string str, string extension = "")
         {
-            if (str.Length >= 260) return Path.GetRandomFileName();
-            return Path.GetInvalidFileNameChars().Aggregate(str, (current, c) => current.Replace(c, '_'));
+            return ExportPaths.FixFileName(str, extension);
         }
     }
 }

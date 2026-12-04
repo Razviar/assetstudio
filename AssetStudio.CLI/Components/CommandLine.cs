@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.CommandLine;
@@ -27,6 +28,9 @@ namespace AssetStudio.CLI
                 optionsBinder.TypeFilter,
                 optionsBinder.NameFilter,
                 optionsBinder.ContainerFilter,
+                optionsBinder.ExcludeNameFilter,
+                optionsBinder.ExcludeContainerFilter,
+                optionsBinder.PathIDFilter,
                 optionsBinder.GameName,
                 optionsBinder.KeyIndex,
                 optionsBinder.MapOp,
@@ -34,14 +38,18 @@ namespace AssetStudio.CLI
                 optionsBinder.MapName,
                 optionsBinder.UnityVersion,
                 optionsBinder.GroupAssetsType,
+                optionsBinder.StripPrefix,
                 optionsBinder.AssetExportType,
                 optionsBinder.ImageFormat,
+                optionsBinder.FileNameFormat,
                 optionsBinder.Key,
                 optionsBinder.AIFile,
                 optionsBinder.DummyDllFolder,
                 optionsBinder.AllowDuplicates,
                 optionsBinder.Overwrite,
                 optionsBinder.DropAlpha,
+                optionsBinder.MaxExportTasks,
+                optionsBinder.Extract,
                 optionsBinder.Input,
                 optionsBinder.Output
             };
@@ -58,6 +66,9 @@ namespace AssetStudio.CLI
         public string[] TypeFilter { get; set; }
         public Regex[] NameFilter { get; set; }
         public Regex[] ContainerFilter { get; set; }
+        public Regex[] ExcludeNameFilter { get; set; }
+        public Regex[] ExcludeContainerFilter { get; set; }
+        public long[] PathIDFilter { get; set; }
         public string GameName { get; set; }
         public int KeyIndex { get; set; }
         public MapOpType MapOp { get; set; }
@@ -65,14 +76,18 @@ namespace AssetStudio.CLI
         public string MapName { get; set; }
         public string UnityVersion { get; set; }
         public AssetGroupOption GroupAssetsType { get; set; }
+        public string StripPrefix { get; set; }
         public ExportType AssetExportType { get; set; }
         public ImageFormat ImageFormat { get; set; }
+        public FileNameFormat FileNameFormat { get; set; }
         public byte Key { get; set; }
         public FileInfo AIFile { get; set; }
         public DirectoryInfo DummyDllFolder { get; set; }
         public bool AllowDuplicates { get; set; }
         public bool Overwrite { get; set; }
         public bool DropAlpha { get; set; }
+        public int MaxExportTasks { get; set; }
+        public bool Extract { get; set; }
         public FileInfo Input { get; set; }
         public DirectoryInfo Output { get; set; }
     }
@@ -84,6 +99,9 @@ namespace AssetStudio.CLI
         public readonly Option<string[]> TypeFilter;
         public readonly Option<Regex[]> NameFilter;
         public readonly Option<Regex[]> ContainerFilter;
+        public readonly Option<Regex[]> ExcludeNameFilter;
+        public readonly Option<Regex[]> ExcludeContainerFilter;
+        public readonly Option<long[]> PathIDFilter;
         public readonly Option<string> GameName;
         public readonly Option<int> KeyIndex;
         public readonly Option<MapOpType> MapOp;
@@ -91,14 +109,18 @@ namespace AssetStudio.CLI
         public readonly Option<string> MapName;
         public readonly Option<string> UnityVersion;
         public readonly Option<AssetGroupOption> GroupAssetsType;
+        public readonly Option<string> StripPrefix;
         public readonly Option<ExportType> AssetExportType;
         public readonly Option<ImageFormat> ImageFormat;
+        public readonly Option<FileNameFormat> FileNameFormat;
         public readonly Option<byte> Key;
         public readonly Option<FileInfo> AIFile;
         public readonly Option<DirectoryInfo> DummyDllFolder;
         public readonly Option<bool> AllowDuplicates;
         public readonly Option<bool> Overwrite;
         public readonly Option<bool> DropAlpha;
+        public readonly Option<int> MaxExportTasks;
+        public readonly Option<bool> Extract;
         public readonly Argument<FileInfo> Input;
         public readonly Argument<DirectoryInfo> Output;
 
@@ -111,6 +133,18 @@ namespace AssetStudio.CLI
             { AllowMultipleArgumentsPerToken = true };
             ContainerFilter = new Option<Regex[]>("--containers", ParseRegexFilters, false, "Container regex filter(s), case-insensitive, matching anywhere in the container. Each value is a regex, or a file with one regex per line.")
             { AllowMultipleArgumentsPerToken = true };
+            ExcludeNameFilter = new Option<Regex[]>("--exclude_names", ParseRegexFilters, false, "Leave out assets whose name matches any of these regexes, taken as --names takes them.")
+            { AllowMultipleArgumentsPerToken = true };
+            ExcludeContainerFilter = new Option<Regex[]>("--exclude_containers", ParseRegexFilters, false, "Leave out assets whose container matches any of these regexes, taken as --containers takes them.")
+            { AllowMultipleArgumentsPerToken = true };
+            PathIDFilter = new Option<long[]>("--path_ids", ParsePathIDs, false, "Export only the assets with these PathIDs, matched exactly. Give several as separate values or joined with ','. A value can also be a file with one PathID per line.")
+            { AllowMultipleArgumentsPerToken = true, ArgumentHelpName = "path_ids" };
+            StripPrefix = new Option<string>("--strip_prefix", "With --group_assets ByContainer, leave this start off each container's folders: \"assets/art\" puts assets/art/cards/x.png in cards. '/' and '\\' are alike and case is ignored. A container that does not start with it keeps its whole path.")
+            { ArgumentHelpName = "prefix" };
+            FileNameFormat = new Option<FileNameFormat>("--filename_format", "Name exported files after the asset's name, its name and PathID (\"name @123\"), or its PathID alone.");
+            MaxExportTasks = new Option<int>("--max_export_tasks", "How many assets are exported at once. 0 uses one per CPU core.")
+            { ArgumentHelpName = "count" };
+            Extract = new Option<bool>("--extract", "Only unpack the input's bundles (and web, blk and block files) into the output folder, each into a <file>_unpacked folder of its inner files. Nothing is exported, and the filters do not apply.");
             GameName = new Option<string>("--game", $"Specify Game.") { IsRequired = true };
             KeyIndex = new Option<int>("--key_index", "Specify key index.") { ArgumentHelpName = UnityCNManager.ToString() };
             MapOp = new Option<MapOpType>("--map_op", "Specify which map to build.");
@@ -134,6 +168,13 @@ namespace AssetStudio.CLI
             }, false, "XOR key to decrypt MiHoYoBinData.");
 
             TypeFilter.AddValidator(FilterValidator);
+            MaxExportTasks.AddValidator(result =>
+            {
+                if (result.GetValueOrDefault<int>() < 0)
+                {
+                    result.ErrorMessage = "--max_export_tasks: give 0 (one per CPU core) or a positive count.";
+                }
+            });
             Key.AddValidator(result =>
             {
                 var value = result.Tokens.Single().Value;
@@ -153,6 +194,8 @@ namespace AssetStudio.CLI
             GroupAssetsType.SetDefaultValue(AssetGroupOption.ByType);
             AssetExportType.SetDefaultValue(ExportType.Convert);
             ImageFormat.SetDefaultValue(AssetStudio.ImageFormat.Png);
+            FileNameFormat.SetDefaultValue(AssetStudio.FileNameFormat.Name);
+            MaxExportTasks.SetDefaultValue(0);
             MapOp.SetDefaultValue(MapOpType.None);
             MapType.SetDefaultValue(ExportListType.XML);
             KeyIndex.SetDefaultValue(0);
@@ -238,6 +281,51 @@ namespace AssetStudio.CLI
             return items.ToArray();
         }
 
+        // Each value is a PathID, or several joined with ',', or a file with one PathID per line when such a file
+        // exists. PathIDs are often negative: "--path_ids -123" works, as does "--path_ids=-123,456".
+        public static long[] ParsePathIDs(ArgumentResult result)
+        {
+            var ids = new List<long>();
+            foreach (var token in result.Tokens)
+            {
+                var value = token.Value;
+                if (File.Exists(value))
+                {
+                    var lineNumber = 0;
+                    foreach (var line in File.ReadLines(value))
+                    {
+                        lineNumber++;
+                        if (string.IsNullOrWhiteSpace(line))
+                        {
+                            continue;
+                        }
+                        if (!TryParsePathID(line, out var id))
+                        {
+                            result.ErrorMessage = $"--path_ids: line {lineNumber} of \"{value}\" is not a PathID: \"{line.Trim()}\"";
+                            return Array.Empty<long>();
+                        }
+                        ids.Add(id);
+                    }
+                    continue;
+                }
+                foreach (var item in value.Split(','))
+                {
+                    if (!TryParsePathID(item, out var id))
+                    {
+                        result.ErrorMessage = $"--path_ids: \"{value}\" is neither a file nor PathIDs joined with ','.";
+                        return Array.Empty<long>();
+                    }
+                    ids.Add(id);
+                }
+            }
+            return ids.ToArray();
+        }
+
+        private static bool TryParsePathID(string text, out long id)
+        {
+            return long.TryParse(text.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out id);
+        }
+
         private static bool TryCreateRegex(string pattern, out Regex regex, out string error)
         {
             try
@@ -285,6 +373,9 @@ namespace AssetStudio.CLI
             TypeFilter = bindingContext.ParseResult.GetValueForOption(TypeFilter),
             NameFilter = bindingContext.ParseResult.GetValueForOption(NameFilter),
             ContainerFilter = bindingContext.ParseResult.GetValueForOption(ContainerFilter),
+            ExcludeNameFilter = bindingContext.ParseResult.GetValueForOption(ExcludeNameFilter),
+            ExcludeContainerFilter = bindingContext.ParseResult.GetValueForOption(ExcludeContainerFilter),
+            PathIDFilter = bindingContext.ParseResult.GetValueForOption(PathIDFilter),
             GameName = bindingContext.ParseResult.GetValueForOption(GameName),
             KeyIndex = bindingContext.ParseResult.GetValueForOption(KeyIndex),
             MapOp = bindingContext.ParseResult.GetValueForOption(MapOp),
@@ -292,14 +383,18 @@ namespace AssetStudio.CLI
             MapName = bindingContext.ParseResult.GetValueForOption(MapName),
             UnityVersion = bindingContext.ParseResult.GetValueForOption(UnityVersion),
             GroupAssetsType = bindingContext.ParseResult.GetValueForOption(GroupAssetsType),
+            StripPrefix = bindingContext.ParseResult.GetValueForOption(StripPrefix),
             AssetExportType = bindingContext.ParseResult.GetValueForOption(AssetExportType),
             ImageFormat = bindingContext.ParseResult.GetValueForOption(ImageFormat),
+            FileNameFormat = bindingContext.ParseResult.GetValueForOption(FileNameFormat),
             Key = bindingContext.ParseResult.GetValueForOption(Key),
             AIFile = bindingContext.ParseResult.GetValueForOption(AIFile),
             DummyDllFolder = bindingContext.ParseResult.GetValueForOption(DummyDllFolder),
             AllowDuplicates = bindingContext.ParseResult.GetValueForOption(AllowDuplicates),
             Overwrite = bindingContext.ParseResult.GetValueForOption(Overwrite),
             DropAlpha = bindingContext.ParseResult.GetValueForOption(DropAlpha),
+            MaxExportTasks = bindingContext.ParseResult.GetValueForOption(MaxExportTasks),
+            Extract = bindingContext.ParseResult.GetValueForOption(Extract),
             Input = bindingContext.ParseResult.GetValueForArgument(Input),
             Output = bindingContext.ParseResult.GetValueForArgument(Output)
         };
