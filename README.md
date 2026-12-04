@@ -117,10 +117,12 @@ With the default export type (`Convert`):
 | Texture2D, Sprite | PNG (default), JPEG, BMP, TGA or lossless WebP |
 | Texture2DArray | one image per slice, `<name>_0`, `<name>_1`..., in the Texture2D format |
 | AudioClip | WAV (through FMOD) |
+| Texture2D, Sprite | PNG (default), JPEG, BMP or TGA |
+| AudioClip | WAV (through FMOD); a clip FMOD cannot convert, as its own data (such as `.fsb`) |
 | Mesh | OBJ |
 | GameObject, Animator | FBX, with its meshes, materials, textures and (optionally) animations |
 | AnimationClip | `.anim` |
-| Shader | `.shader` text, with decompiled DX11 programs |
+| Shader | `.shader` text, with decompiled DX11 programs (disassembled when the decompiler cannot read one) |
 | MonoBehaviour, Material | JSON |
 | TextAsset | `.txt` (the raw bytes) |
 | Font | TTF or OTF |
@@ -156,7 +158,7 @@ With the default export type (`Convert`):
 ### Shaders
 
 - A shader exports as ShaderLab text with its properties, passes and states, and its programs.
-- DX11 programs are decompiled to HLSL.
+- DX11 programs are decompiled to HLSL. A program the decompiler cannot read is disassembled instead. Each program's DXBC container is checked before native code reads it, and one that is broken is written as `// DXBC program not decoded: <reason>`.
 - Each sub program starts with its parameter listing (`ConstBuffer "$Globals" 2112`, `Matrix 1248 [unity_MatrixVP]`, `BindCB "$Globals" 0`, `SetTexture 0 [_MainTex] 2D 0`). Offsets are in bytes and a register is 16 bytes, so `cb0[78]` to `cb0[81]` is `unity_MatrixVP`.
 - Unity 6 player builds are supported (programs in `m_PlayerSubPrograms`, parameters in their own blob entries).
 
@@ -165,6 +167,14 @@ With the default export type (`Convert`):
 - MonoBehaviours export as JSON read through their type tree.
 - Some files carry no type trees (common in IL2CPP games). For those, give the folder of dummy DLLs with `--dummy_dlls` (CLI). The GUI asks for it with a "Select Assembly Folder" dialog the first time it needs one. Without them, the export logs a warning and writes only the object's name and script.
 - `[SerializeReference]` data is included (see the notes below).
+
+### GUI
+
+- **Options → Theme**: Light, Dark, or Follow Windows.
+- The Asset List search box takes a regex and matches the name, the container and the PathID. **Exclude** next to it hides what matches instead.
+- The Dump tab shows the type-tree text dump, or with **Options → Show dump as a tree** a tree of fields with their types and values, which names what each PPtr points to.
+- Scene Hierarchy's right-click menu lists an object's related assets, sets the check boxes (all, children, none), exports the checked objects split or merged, and expands or collapses the tree. **Exact name** makes its search match whole names instead of a regex.
+- Files and folders given to `AssetStudio.GUI.exe` on the command line are loaded at start.
 
 ### Performance
 

@@ -186,13 +186,15 @@ jobs:
                       AssetStudio's own executables and DLLs are code-signed (publisher: DOTGG PTY LTD).
 
                       ### Unity Support
-                      - Unity 2.x through Unity 6 (6000.0 - 6000.4+)
+                      - Unity 2.x through Unity 6 (6000.0 to 6000.7), and Unity 7000 alphas, read as 6000.7
                       - Games that strip the Unity version from their bundles (the header says 0.0.0) need the Unity version set: `--unity_version` in the CLI, or "Specify Unity version" in the GUI Options menu
 
                       ### Features
                       - Extract and export Unity assets (textures, meshes, audio, etc.)
                       - Multiple export formats for textures (PNG, JPEG, BMP, TGA)
                       - FBX export for 3D models
+                      - Type-tree dumps of any asset, as text or JSON
                       - Asset filtering and batch processing
+                      - A light or dark GUI
 
                       See [README.md](https://github.com/${{ github.repository }}/blob/main/README.md) for usage instructions.
