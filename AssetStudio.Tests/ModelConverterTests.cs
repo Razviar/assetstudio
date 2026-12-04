@@ -123,6 +123,21 @@ namespace AssetStudio.Tests
         };
 
         [Fact]
+        public void AClipThatFails_IsLeftOut_AndTheModelAndOtherClipsStay()
+        {
+            // One bad clip used to throw out of the constructor, so the whole FBX was lost
+            using var log = new LogCapture();
+            var model = Model(TriangleMesh(new uint[] { 3 }, 0, 1, 2), Clip("idle", 30), Clip("broken", 30, broken: true), Clip("run", 30));
+
+            var converter = new ModelConverter(model, Options());
+
+            Assert.Equal(new[] { "idle", "run" }, converter.AnimationList.Select(x => x.Name));
+            Assert.All(converter.AnimationList, x => Assert.Single(x.TrackList));
+            Assert.Single(converter.MeshList);
+            Assert.Contains(log.Of(LoggerEvent.Warning), x => x.Contains("\"broken\""));
+        }
+
+        [Fact]
         public void SubmeshesCountingMoreFacesThanWereRead_KeepTheFacesThatWere()
         {
             // A mesh whose triangles were not all read (one submesh's worth here) used to throw

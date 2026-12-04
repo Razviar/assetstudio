@@ -815,173 +815,188 @@ namespace AssetStudio
                 iAnim.SampleRate = animationClip.m_SampleRate;
                 iAnim.TrackList = new List<ImportedAnimationKeyframedTrack>();
                 AnimationList.Add(iAnim);
-                if (animationClip.m_Legacy)
+                try
                 {
-                    foreach (var m_CompressedRotationCurve in animationClip.m_CompressedRotationCurves)
+                    ConvertAnimation(animationClip, iAnim);
+                }
+                catch (Exception e)
+                {
+                    //One clip that cannot be read must not cost the model and its other clips
+                    AnimationList.Remove(iAnim);
+                    Logger.Warning($"Animation clip \"{animationClip.m_Name}\" could not be converted and is left out: {e.Message}");
+                    Logger.Debug(e.ToString());
+                }
+            }
+        }
+
+        private void ConvertAnimation(AnimationClip animationClip, ImportedKeyframedAnimation iAnim)
+        {
+            if (animationClip.m_Legacy)
+            {
+                foreach (var m_CompressedRotationCurve in animationClip.m_CompressedRotationCurves)
+                {
+                    var track = iAnim.FindTrack(FixBonePath(animationClip, m_CompressedRotationCurve.m_Path));
+
+                    var numKeys = m_CompressedRotationCurve.m_Times.m_NumItems;
+                    var data = m_CompressedRotationCurve.m_Times.UnpackInts();
+                    var times = new float[numKeys];
+                    int t = 0;
+                    for (int i = 0; i < numKeys; i++)
                     {
-                        var track = iAnim.FindTrack(FixBonePath(animationClip, m_CompressedRotationCurve.m_Path));
-
-                        var numKeys = m_CompressedRotationCurve.m_Times.m_NumItems;
-                        var data = m_CompressedRotationCurve.m_Times.UnpackInts();
-                        var times = new float[numKeys];
-                        int t = 0;
-                        for (int i = 0; i < numKeys; i++)
-                        {
-                            t += data[i];
-                            times[i] = t * 0.01f;
-                        }
-                        var quats = m_CompressedRotationCurve.m_Values.UnpackQuats();
-
-                        for (int i = 0; i < numKeys; i++)
-                        {
-                            var quat = quats[i];
-                            var value = new Quaternion(quat.X, -quat.Y, -quat.Z, quat.W);
-                            track.Rotations.Add(new ImportedKeyframe<Quaternion>(times[i], value));
-                        }
+                        t += data[i];
+                        times[i] = t * 0.01f;
                     }
-                    foreach (var m_RotationCurve in animationClip.m_RotationCurves)
+                    var quats = m_CompressedRotationCurve.m_Values.UnpackQuats();
+
+                    for (int i = 0; i < numKeys; i++)
                     {
-                        var track = iAnim.FindTrack(FixBonePath(animationClip, m_RotationCurve.path));
-                        foreach (var m_Curve in m_RotationCurve.curve.m_Curve)
+                        var quat = quats[i];
+                        var value = new Quaternion(quat.X, -quat.Y, -quat.Z, quat.W);
+                        track.Rotations.Add(new ImportedKeyframe<Quaternion>(times[i], value));
+                    }
+                }
+                foreach (var m_RotationCurve in animationClip.m_RotationCurves)
+                {
+                    var track = iAnim.FindTrack(FixBonePath(animationClip, m_RotationCurve.path));
+                    foreach (var m_Curve in m_RotationCurve.curve.m_Curve)
+                    {
+                        var value = new Quaternion(m_Curve.value.X, -m_Curve.value.Y, -m_Curve.value.Z, m_Curve.value.W);
+                        track.Rotations.Add(new ImportedKeyframe<Quaternion>(m_Curve.time, value));
+                    }
+                }
+                foreach (var m_PositionCurve in animationClip.m_PositionCurves)
+                {
+                    var track = iAnim.FindTrack(FixBonePath(animationClip, m_PositionCurve.path));
+                    foreach (var m_Curve in m_PositionCurve.curve.m_Curve)
+                    {
+                        track.Translations.Add(new ImportedKeyframe<Vector3>(m_Curve.time, new Vector3(-m_Curve.value.X, m_Curve.value.Y, m_Curve.value.Z)));
+                    }
+                }
+                foreach (var m_ScaleCurve in animationClip.m_ScaleCurves)
+                {
+                    var track = iAnim.FindTrack(FixBonePath(animationClip, m_ScaleCurve.path));
+                    foreach (var m_Curve in m_ScaleCurve.curve.m_Curve)
+                    {
+                        track.Scalings.Add(new ImportedKeyframe<Vector3>(m_Curve.time, new Vector3(m_Curve.value.X, m_Curve.value.Y, m_Curve.value.Z)));
+                    }
+                }
+                if (animationClip.m_EulerCurves != null)
+                {
+                    foreach (var m_EulerCurve in animationClip.m_EulerCurves)
+                    {
+                        var track = iAnim.FindTrack(FixBonePath(animationClip, m_EulerCurve.path));
+                        foreach (var m_Curve in m_EulerCurve.curve.m_Curve)
                         {
-                            var value = new Quaternion(m_Curve.value.X, -m_Curve.value.Y, -m_Curve.value.Z, m_Curve.value.W);
+                            var value = Fbx.EulerToQuaternion(new Vector3(m_Curve.value.X, -m_Curve.value.Y, -m_Curve.value.Z));
                             track.Rotations.Add(new ImportedKeyframe<Quaternion>(m_Curve.time, value));
                         }
                     }
-                    foreach (var m_PositionCurve in animationClip.m_PositionCurves)
+                }
+                foreach (var m_FloatCurve in animationClip.m_FloatCurves)
+                {
+                    if (m_FloatCurve.classID == ClassIDType.SkinnedMeshRenderer) //BlendShape
                     {
-                        var track = iAnim.FindTrack(FixBonePath(animationClip, m_PositionCurve.path));
-                        foreach (var m_Curve in m_PositionCurve.curve.m_Curve)
+                        var channelName = m_FloatCurve.attribute;
+                        int dotPos = channelName.IndexOf('.');
+                        if (dotPos >= 0)
                         {
-                            track.Translations.Add(new ImportedKeyframe<Vector3>(m_Curve.time, new Vector3(-m_Curve.value.X, m_Curve.value.Y, m_Curve.value.Z)));
+                            channelName = channelName.Substring(dotPos + 1);
                         }
-                    }
-                    foreach (var m_ScaleCurve in animationClip.m_ScaleCurves)
-                    {
-                        var track = iAnim.FindTrack(FixBonePath(animationClip, m_ScaleCurve.path));
-                        foreach (var m_Curve in m_ScaleCurve.curve.m_Curve)
-                        {
-                            track.Scalings.Add(new ImportedKeyframe<Vector3>(m_Curve.time, new Vector3(m_Curve.value.X, m_Curve.value.Y, m_Curve.value.Z)));
-                        }
-                    }
-                    if (animationClip.m_EulerCurves != null)
-                    {
-                        foreach (var m_EulerCurve in animationClip.m_EulerCurves)
-                        {
-                            var track = iAnim.FindTrack(FixBonePath(animationClip, m_EulerCurve.path));
-                            foreach (var m_Curve in m_EulerCurve.curve.m_Curve)
-                            {
-                                var value = Fbx.EulerToQuaternion(new Vector3(m_Curve.value.X, -m_Curve.value.Y, -m_Curve.value.Z));
-                                track.Rotations.Add(new ImportedKeyframe<Quaternion>(m_Curve.time, value));
-                            }
-                        }
-                    }
-                    foreach (var m_FloatCurve in animationClip.m_FloatCurves)
-                    {
-                        if (m_FloatCurve.classID == ClassIDType.SkinnedMeshRenderer) //BlendShape
-                        {
-                            var channelName = m_FloatCurve.attribute;
-                            int dotPos = channelName.IndexOf('.');
-                            if (dotPos >= 0)
-                            {
-                                channelName = channelName.Substring(dotPos + 1);
-                            }
 
-                            var path = GetPathByChannelName(channelName);
-                            if (string.IsNullOrEmpty(path))
-                            {
-                                path = FixBonePath(animationClip, m_FloatCurve.path);
-                            }
-                            var track = iAnim.FindTrack(path, channelName);
-                            if (track.BlendShape == null)
-                            {
-                                track.BlendShape = new ImportedBlendShape();
-                                track.BlendShape.ChannelName = channelName;
-                            }
-                            foreach (var m_Curve in m_FloatCurve.curve.m_Curve)
-                            {
-                                track.BlendShape.Keyframes.Add(new ImportedKeyframe<float>(m_Curve.time, m_Curve.value));
-                            }
+                        var path = GetPathByChannelName(channelName);
+                        if (string.IsNullOrEmpty(path))
+                        {
+                            path = FixBonePath(animationClip, m_FloatCurve.path);
+                        }
+                        var track = iAnim.FindTrack(path, channelName);
+                        if (track.BlendShape == null)
+                        {
+                            track.BlendShape = new ImportedBlendShape();
+                            track.BlendShape.ChannelName = channelName;
+                        }
+                        foreach (var m_Curve in m_FloatCurve.curve.m_Curve)
+                        {
+                            track.BlendShape.Keyframes.Add(new ImportedKeyframe<float>(m_Curve.time, m_Curve.value));
                         }
                     }
                 }
-                else
+            }
+            else
+            {
+                var m_Clip = animationClip.m_MuscleClip.m_Clip;
+                var streamedFrames = m_Clip.m_StreamedClip.ReadData();
+                var m_ClipBindingConstant = animationClip.m_ClipBindingConstant ?? m_Clip.ConvertValueArrayToGenericBinding();
+                var m_ACLClip = m_Clip.m_ACLClip;
+                var aclCount = m_ACLClip.CurveCount;
+                if (m_ACLClip.IsSet && !options.game.Type.IsSRGroup())
                 {
-                    var m_Clip = animationClip.m_MuscleClip.m_Clip;
-                    var streamedFrames = m_Clip.m_StreamedClip.ReadData();
-                    var m_ClipBindingConstant = animationClip.m_ClipBindingConstant ?? m_Clip.ConvertValueArrayToGenericBinding();
-                    var m_ACLClip = m_Clip.m_ACLClip;
-                    var aclCount = m_ACLClip.CurveCount;
-                    if (m_ACLClip.IsSet && !options.game.Type.IsSRGroup())
+                    m_ACLClip.Process(options.game, out var values, out var times);
+                    for (int frameIndex = 0; frameIndex < times.Length; frameIndex++)
                     {
-                        m_ACLClip.Process(options.game, out var values, out var times);
-                        for (int frameIndex = 0; frameIndex < times.Length; frameIndex++)
+                        var time = times[frameIndex];
+                        var frameOffset = frameIndex * m_ACLClip.CurveCount;
+                        for (int curveIndex = 0; curveIndex < m_ACLClip.CurveCount;)
                         {
-                            var time = times[frameIndex];
-                            var frameOffset = frameIndex * m_ACLClip.CurveCount;
-                            for (int curveIndex = 0; curveIndex < m_ACLClip.CurveCount;)
-                            {
-                                var index = curveIndex;
-                                ReadCurveData(iAnim, m_ClipBindingConstant, index, time, values, (int)frameOffset, ref curveIndex);
-                            }
+                            var index = curveIndex;
+                            ReadCurveData(iAnim, m_ClipBindingConstant, index, time, values, (int)frameOffset, ref curveIndex);
+                        }
 
-                        }
                     }
-                    for (int frameIndex = 1; frameIndex < streamedFrames.Count - 1; frameIndex++)
+                }
+                for (int frameIndex = 1; frameIndex < streamedFrames.Count - 1; frameIndex++)
+                {
+                    var frame = streamedFrames[frameIndex];
+                    var streamedValues = frame.keyList.Select(x => x.value).ToArray();
+                    for (int curveIndex = 0; curveIndex < frame.keyList.Count;)
                     {
-                        var frame = streamedFrames[frameIndex];
-                        var streamedValues = frame.keyList.Select(x => x.value).ToArray();
-                        for (int curveIndex = 0; curveIndex < frame.keyList.Count;)
-                        {
-                            var index = frame.keyList[curveIndex].index;
-                            if (!options.game.Type.IsSRGroup())
-                                index += (int)aclCount;
-                            ReadCurveData(iAnim, m_ClipBindingConstant, index, frame.time, streamedValues, 0, ref curveIndex);
-                        }
+                        var index = frame.keyList[curveIndex].index;
+                        if (!options.game.Type.IsSRGroup())
+                            index += (int)aclCount;
+                        ReadCurveData(iAnim, m_ClipBindingConstant, index, frame.time, streamedValues, 0, ref curveIndex);
                     }
-                    var m_DenseClip = m_Clip.m_DenseClip;
-                    var streamCount = m_Clip.m_StreamedClip.curveCount;
-                    for (int frameIndex = 0; frameIndex < m_DenseClip.m_FrameCount; frameIndex++)
+                }
+                var m_DenseClip = m_Clip.m_DenseClip;
+                var streamCount = m_Clip.m_StreamedClip.curveCount;
+                for (int frameIndex = 0; frameIndex < m_DenseClip.m_FrameCount; frameIndex++)
+                {
+                    var time = m_DenseClip.m_BeginTime + frameIndex / m_DenseClip.m_SampleRate;
+                    var frameOffset = frameIndex * m_DenseClip.m_CurveCount;
+                    for (int curveIndex = 0; curveIndex < m_DenseClip.m_CurveCount;)
                     {
-                        var time = m_DenseClip.m_BeginTime + frameIndex / m_DenseClip.m_SampleRate;
-                        var frameOffset = frameIndex * m_DenseClip.m_CurveCount;
-                        for (int curveIndex = 0; curveIndex < m_DenseClip.m_CurveCount;)
-                        {
-                            var index = streamCount + curveIndex;
-                            if (!options.game.Type.IsSRGroup())
-                                index += (int)aclCount;
-                            ReadCurveData(iAnim, m_ClipBindingConstant, (int)index, time, m_DenseClip.m_SampleArray, (int)frameOffset, ref curveIndex);
-                        }
+                        var index = streamCount + curveIndex;
+                        if (!options.game.Type.IsSRGroup())
+                            index += (int)aclCount;
+                        ReadCurveData(iAnim, m_ClipBindingConstant, (int)index, time, m_DenseClip.m_SampleArray, (int)frameOffset, ref curveIndex);
                     }
-                    if (m_ACLClip.IsSet && options.game.Type.IsSRGroup())
+                }
+                if (m_ACLClip.IsSet && options.game.Type.IsSRGroup())
+                {
+                    m_ACLClip.Process(options.game, out var values, out var times);
+                    for (int frameIndex = 0; frameIndex < times.Length; frameIndex++)
                     {
-                        m_ACLClip.Process(options.game, out var values, out var times);
-                        for (int frameIndex = 0; frameIndex < times.Length; frameIndex++)
+                        var time = times[frameIndex];
+                        var frameOffset = frameIndex * m_ACLClip.CurveCount;
+                        for (int curveIndex = 0; curveIndex < m_ACLClip.CurveCount;)
                         {
-                            var time = times[frameIndex];
-                            var frameOffset = frameIndex * m_ACLClip.CurveCount;
-                            for (int curveIndex = 0; curveIndex < m_ACLClip.CurveCount;)
-                            {
-                                var index = (int)(curveIndex + m_DenseClip.m_CurveCount + streamCount);
-                                ReadCurveData(iAnim, m_ClipBindingConstant, index, time, values, (int)frameOffset, ref curveIndex);
-                            }
+                            var index = (int)(curveIndex + m_DenseClip.m_CurveCount + streamCount);
+                            ReadCurveData(iAnim, m_ClipBindingConstant, index, time, values, (int)frameOffset, ref curveIndex);
+                        }
 
-                        }
                     }
-                    if (m_Clip.m_ConstantClip != null)
+                }
+                if (m_Clip.m_ConstantClip != null)
+                {
+                    var m_ConstantClip = m_Clip.m_ConstantClip;
+                    var denseCount = m_Clip.m_DenseClip.m_CurveCount;
+                    var time2 = 0.0f;
+                    for (int i = 0; i < 2; i++)
                     {
-                        var m_ConstantClip = m_Clip.m_ConstantClip;
-                        var denseCount = m_Clip.m_DenseClip.m_CurveCount;
-                        var time2 = 0.0f;
-                        for (int i = 0; i < 2; i++)
+                        for (int curveIndex = 0; curveIndex < m_ConstantClip.data.Length;)
                         {
-                            for (int curveIndex = 0; curveIndex < m_ConstantClip.data.Length;)
-                            {
-                                var index = aclCount + streamCount + denseCount + curveIndex;
-                                ReadCurveData(iAnim, m_ClipBindingConstant, (int)index, time2, m_ConstantClip.data, 0, ref curveIndex);
-                            }
-                            time2 = animationClip.m_MuscleClip.m_StopTime;
+                            var index = aclCount + streamCount + denseCount + curveIndex;
+                            ReadCurveData(iAnim, m_ClipBindingConstant, (int)index, time2, m_ConstantClip.data, 0, ref curveIndex);
                         }
+                        time2 = animationClip.m_MuscleClip.m_StopTime;
                     }
                 }
             }
