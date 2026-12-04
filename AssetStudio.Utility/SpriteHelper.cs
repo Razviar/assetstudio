@@ -90,32 +90,11 @@ namespace AssetStudio
                     {
                         try
                         {
-                            var triangles = GetTriangles(m_Sprite.m_RD);
-                            var polygons = triangles.Select(x => new Polygon(new LinearLineSegment(x.Select(y => new PointF(y.X, y.Y)).ToArray()))).ToArray();
-                            IPathCollection path = new PathCollection(polygons);
-                            var matrix = Matrix3x2.CreateScale(m_Sprite.m_PixelsToUnits);
-                            matrix *= Matrix3x2.CreateTranslation(m_Sprite.m_Rect.width * m_Sprite.m_Pivot.X - textureRectOffset.X, m_Sprite.m_Rect.height * m_Sprite.m_Pivot.Y - textureRectOffset.Y);
-                            path = path.Transform(matrix);
-                            var options = new DrawingOptions
-                            {
-                                GraphicsOptions = new GraphicsOptions
-                                {
-                                    Antialias = false,
-                                    AlphaCompositionMode = PixelAlphaCompositionMode.DestOut
-                                }
-                            };
-                            using (var mask = new Image<Bgra32>(rect.Width, rect.Height, SixLabors.ImageSharp.Color.Black))
-                            {
-                                mask.Mutate(x => x.Fill(options, SixLabors.ImageSharp.Color.Red, path));
-                                var bursh = new ImageBrush(mask);
-                                spriteImage.Mutate(x => x.Fill(options, bursh));
-                                spriteImage.Mutate(x => x.Flip(FlipMode.Vertical));
-                                return spriteImage;
-                            }
+                            CutOutMesh(m_Sprite, spriteImage, textureRectOffset);
                         }
-                        catch
+                        catch (Exception e)
                         {
-                            // ignored
+                            Logger.Warning($"Sprite \"{m_Sprite.m_Name}\": unable to cut out its tight mesh, exported as its whole rect. {e.Message}");
                         }
                     }
 
@@ -126,6 +105,67 @@ namespace AssetStudio
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Clears the pixels of a tight sprite that its mesh does not cover (image rows bottom-up, as Unity's).
+        /// The pixels it covers stay exactly as they are, the colour under a transparent alpha included,
+        /// which is what --drop_alpha shows. Throws if the mesh cannot be read or drawn; the image is then untouched.
+        /// </summary>
+        private static void CutOutMesh(Sprite m_Sprite, Image<Bgra32> spriteImage, Vector2 textureRectOffset)
+        {
+            var matrix = Matrix3x2.CreateScale(m_Sprite.m_PixelsToUnits);
+            matrix *= Matrix3x2.CreateTranslation(m_Sprite.m_Rect.width * m_Sprite.m_Pivot.X - textureRectOffset.X, m_Sprite.m_Rect.height * m_Sprite.m_Pivot.Y - textureRectOffset.Y);
+            var triangles = GetTriangles(m_Sprite.m_RD);
+            // One path of closed figures, not one polygon per triangle (ported from AssetStudioMod 11b9ca3):
+            // filled on its own, a triangle thinner than a pixel covers no pixel at all, so the long thin
+            // triangles of a tight mesh left holes in the sprite.
+            var pathBuilder = new PathBuilder(matrix);
+            foreach (var triangle in triangles)
+            {
+                pathBuilder.AddLines(triangle.Select(x => new PointF(x.X, x.Y)));
+                pathBuilder.CloseFigure();
+            }
+            var path = pathBuilder.Build();
+
+            // The mesh is filled as it is, not merged into one outline first (AssetStudioMod 6b66ec7, path.Clip()):
+            // with this ImageSharp.Drawing the merged outline of a rect whose sides are not whole pixels loses its
+            // top right pixel, and the merge cuts a hole where two triangles overlap.
+            var options = new DrawingOptions
+            {
+                GraphicsOptions = new GraphicsOptions
+                {
+                    Antialias = false
+                },
+                // Not the default even-odd rule: in a path of many triangles it miscounts the crossings where
+                // triangles overlap or meet on a pixel row, and keeps pixels outside the mesh or drops some inside
+                ShapeOptions = new ShapeOptions
+                {
+                    IntersectionRule = IntersectionRule.Nonzero
+                }
+            };
+            using var mask = new Image<A8>(spriteImage.Width, spriteImage.Height);
+            mask.Mutate(x => x.Fill(options, SixLabors.ImageSharp.Color.White, path));
+
+            // Clear only what the mask leaves out. The mask used to be blended over the whole image, which also zeroed
+            // the colour under every alpha 0 inside the sprite. Clearing the outside straight away, without a mask
+            // (AssetStudioMod b0bf5e0), keeps that colour too, but with this ImageSharp.Drawing it also clears edge
+            // pixels whose centres lie inside a sprite whose rect is not on whole pixels.
+            spriteImage.ProcessPixelRows(mask, (spriteRows, maskRows) =>
+            {
+                for (var y = 0; y < spriteRows.Height; y++)
+                {
+                    var spriteRow = spriteRows.GetRowSpan(y);
+                    var maskRow = maskRows.GetRowSpan(y);
+                    for (var x = 0; x < spriteRow.Length; x++)
+                    {
+                        if (maskRow[x].PackedValue == 0)
+                        {
+                            spriteRow[x] = default;
+                        }
+                    }
+                }
+            });
         }
 
         /// <summary>
