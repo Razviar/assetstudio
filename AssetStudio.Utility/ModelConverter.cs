@@ -815,6 +815,11 @@ namespace AssetStudio
                 iAnim.SampleRate = animationClip.m_SampleRate;
                 iAnim.TrackList = new List<ImportedAnimationKeyframedTrack>();
                 AnimationList.Add(iAnim);
+                if (!options.exportAnimations)
+                {
+                    //Not exported: the name and sample rate are enough (the FBX takes its frame rate from the first clip)
+                    continue;
+                }
                 try
                 {
                     ConvertAnimation(animationClip, iAnim);
@@ -1198,6 +1203,11 @@ namespace AssetStudio
             public ImageFormat imageFormat;
             public Game game;
             public bool collectAnimations;
+            /// <summary>
+            /// Whether the FBX will hold the animations. When false, clips are listed by name and sample rate
+            /// but not converted, which saves the work without changing the FBX.
+            /// </summary>
+            public bool exportAnimations = true;
             public bool exportMaterials;
             public HashSet<Material> materials;
             public Dictionary<string, (bool, int)> uvs;

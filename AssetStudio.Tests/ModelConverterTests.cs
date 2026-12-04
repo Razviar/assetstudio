@@ -111,11 +111,12 @@ namespace AssetStudio.Tests
             return mesh;
         }
 
-        private static ModelConverter.Options Options() => new()
+        private static ModelConverter.Options Options(bool exportAnimations = true) => new()
         {
             imageFormat = ImageFormat.Png,
             game = GameManager.GetGame(GameType.Normal),
             collectAnimations = true,
+            exportAnimations = exportAnimations,
             exportMaterials = false,
             materials = new HashSet<Material>(),
             uvs = Enumerable.Range(0, 8).ToDictionary(i => $"UV{i}", i => (true, 0)),
@@ -135,6 +136,37 @@ namespace AssetStudio.Tests
             Assert.All(converter.AnimationList, x => Assert.Single(x.TrackList));
             Assert.Single(converter.MeshList);
             Assert.Contains(log.Of(LoggerEvent.Warning), x => x.Contains("\"broken\""));
+        }
+
+        [Fact]
+        public void AnimationExportOff_ListsTheClipsWithoutConvertingThem()
+        {
+            // Names and sample rates stay (the FBX's frame rate comes from the first clip); no clip is decoded,
+            // so the broken one costs nothing either
+            using var log = new LogCapture();
+            var model = Model(TriangleMesh(new uint[] { 3 }, 0, 1, 2), Clip("fast", 60), Clip("broken", 30, broken: true), Clip("fast", 30));
+
+            var converter = new ModelConverter(model, Options(exportAnimations: false));
+
+            Assert.Equal(new[] { "fast", "broken", "fast_1" }, converter.AnimationList.Select(x => x.Name));
+            Assert.Equal(new[] { 60f, 30f, 30f }, converter.AnimationList.Select(x => x.SampleRate));
+            Assert.All(converter.AnimationList, x => Assert.Empty(x.TrackList));
+            Assert.Empty(log.Of(LoggerEvent.Warning));
+        }
+
+        [Fact]
+        public void AnimationExportOn_ConvertsTheSameClipsWithTheirTracks()
+        {
+            using var log = new LogCapture();
+            var model = Model(TriangleMesh(new uint[] { 3 }, 0, 1, 2), Clip("fast", 60), Clip("fast", 30));
+
+            var converter = new ModelConverter(model, Options());
+
+            Assert.Equal(new[] { "fast", "fast_1" }, converter.AnimationList.Select(x => x.Name));
+            Assert.Equal(new[] { 60f, 30f }, converter.AnimationList.Select(x => x.SampleRate));
+            var track = Assert.Single(converter.AnimationList[0].TrackList);
+            var key = Assert.Single(track.Translations);
+            Assert.Equal(new Vector3(-1, 2, 3), key.value);
         }
 
         [Fact]
