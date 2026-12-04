@@ -8,27 +8,10 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 
 **Next release**
 
-- The GUI has a new look, light or dark: **Options → Theme** follows Windows or picks one. Lists, menus, tabs and dialogs are redrawn flat, the preview shows transparency over a checkerboard, and the layout scales with high-DPI displays.
-- **Export images without alpha**, **Allow duplicate names** and **Overwrite existing files** moved from the Options menu into **Options → Export options**, under Output, next to the other export settings.
-- Files and folders given to `AssetStudio.GUI.exe` on the command line are loaded at start, and the title bar shows the version.
-- CLI: `--types Font` exports fonts. Each type now follows its own export setting, as in the GUI; fonts used to follow GameObject's setting, which is off.
-- CLI: `--exclude_names` and `--exclude_containers` leave out the assets that match, and `--path_ids` exports only the PathIDs given, matched exactly.
-- `--filename_format Name|Name_PathID|PathID` (CLI) and **File names** in **Options → Export options** (GUI) name files `name @PathID`, or by PathID alone.
-- CLI: `--strip_prefix` takes a start off container folders with `--group_assets ByContainer`. `--extract` only unpacks bundles. `--max_export_tasks` (GUI: **Export tasks**) sets how many assets export at once.
-- Grouping by container: a `:` in a container no longer stops the export, and `..` or a rooted container no longer writes outside the output folder. A name too long for Windows is shortened the same way on every run, and a TextAsset with no extension anywhere is written as `.txt`.
-- Model export no longer fails on one bad AnimationClip: that clip is left out with a warning. Clips are not converted at all when **Export animations** is off.
-- Meshes with line or point submeshes, or no index buffer, load and export without those faces instead of failing to load.
-- Skinned meshes that leave out the weight channel (one bone per vertex) export bound to their bones, and FBX export no longer fails when a bone has no node in the model.
-- Compressed meshes that keep 32-bit indices as raw bytes no longer come out with garbled triangles.
-- WebGL builds load again: every `.data` file (and `.data.gz` / `.data.br`) failed to open.
-- Assets inside a zip or APK export their textures, sounds and videos again, and split files (`.split0`, `.split1`...) in a folder of the zip are joined.
-- Loading no longer stops when a packed sprite names a sprite atlas that is not loaded: the sprite uses the atlas that packs it.
-- Type trees read Unity's one-byte `char`, so a Font's data and the fields after a char array read right (Dump and JSON). A class named `string` is read as the class it is.
-- MovieTexture placeholders from Unity 2019.3 on load instead of failing; they hold no movie, so nothing is exported for them.
-- UnityCN key for Punishing: Gray Raven Global/KR 4.8, at the end of the key list, so every other key keeps its index.
-- Tight-packed sprites are cut out by their whole mesh at once, so long thin triangles no longer leave holes in them.
-- Sprite exports keep the colour under fully transparent pixels, so `--drop_alpha` shows it for Sprites as it does for Texture2D; those pixels used to come out black.
-- A sprite whose atlas lacks its entry, its texture or its rect is cut from its own render data instead of giving no image.
+Many of these changes are ported from [AssetStudioMod](https://github.com/aelurum/AssetStudioMod) (aelurum, MIT).
+
+*Unity versions*
+
 - Files from Unity 6000.5 and later load: serialized file formats 23 to 26 (type trees stored outside the file or shared between trees), UnityFS bundle format 9, `cah:/` resource paths, and the new Sprite, SpriteAtlas, Mesh, AnimationClip, AnimatorController and Shader layouts. Ported from [AssetStudioMod](https://github.com/aelurum/AssetStudioMod) and [UnityPy](https://github.com/K0lb3/UnityPy).
 - Fixes from AssetStudioMod for every Unity version:
   - A bundle whose blocks info is at its end loads when the file is padded or holds more bundles.
@@ -36,20 +19,50 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
   - An LZMA or Zstd block of the wrong size is an error instead of a short block.
   - A Unity version that does not parse is read as stripped, so `--unity_version` applies.
   - Sprites' secondary texture names are read correctly.
-- Models whose MeshRenderer or SkinnedMeshRenderer the built-in reader cannot read are read from the file's type tree when it has one, so they export with their meshes, materials and bones instead of failing to load or coming out empty ([#4](https://github.com/Razviar/assetstudio/issues/4), [#11](https://github.com/Razviar/assetstudio/issues/11)). Those files no longer need "Parse" unticked for renderers.
-- An AudioClip that FMOD cannot convert to WAV (XMA on a PC, a damaged clip) is exported as its own data, such as `.fsb`, with a warning naming the clip. Before, nothing was written and nothing logged. A clip that fails no longer leaves FMOD open, which after a few failures stopped every later clip from converting. 8-bit clips, and clips FMOD decodes to floating point, are written as proper WAV files.
-- `--raw_resource_data` (CLI) and **Raw: add resource data** in **Options → Export options** (GUI): a raw export also writes the data a Texture2D, AudioClip or VideoClip keeps in a `.resS` or `.resource` file, next to its `.dat` as `name.resS` or `name.resource`. Off by default; the `.dat` files are the same either way.
-- `--raw_byte_array` (CLI) and **Raw: MonoBehaviour bytes** in **Options → Export options** (GUI): a raw export also writes a MonoBehaviour's first field, when it is a byte array (a script that keeps a table or a blob as `byte[]`), next to its `.dat` as `name.bytes`. With a type tree the field must be an array of bytes; without one (common in IL2CPP games) the four bytes after the name are taken as its length when an array that long fits, so a script that starts with something else can come out as a few bytes of its data. Off by default; the `.dat` files are the same either way.
+
+*GUI*
+
+- The GUI has a new look, light or dark: **Options → Theme** follows Windows or picks one. Lists, menus, tabs and dialogs are redrawn flat, the preview shows transparency over a checkerboard, and the layout scales with high-DPI displays.
+- **Export images without alpha**, **Allow duplicate names** and **Overwrite existing files** moved from the Options menu into **Options → Export options**, under Output, next to the other export settings.
+- Files and folders given to `AssetStudio.GUI.exe` on the command line are loaded at start, and the title bar shows the version.
 - **Options → Show dump as a tree** shows the Dump tab as a tree of fields with their names, types and values, and names what each PPtr points to. Large arrays open a thousand elements at a time. Right-click a line to copy it, its name or its value, or to go back to the text dump.
 - Scene Hierarchy has a right-click menu: **Related assets** jumps to the object's components and meshes in the Asset List, **Select all**, **Select children** and **Clear selection** set the check boxes, the selected objects export split or merged, and the tree expands or collapses at once. **Exact name** next to the search box finds nodes named exactly as typed, any case, instead of by regex.
 - **Exclude** next to the Asset List search box turns the search around: the assets it matches by name, container or PathID are hidden and the rest are shown.
-- `--export_type DumpJSON` (CLI) and **Export → Dump (JSON)** (GUI) write any asset's type-tree fields as JSON, the Dump export's content in JSON. `JSON` keeps writing the type tree only for MonoBehaviours. Objects of a file without type trees are written as `JSON` writes them.
-- Shader export no longer crashes the program (exit code 139) on a DX11 program the HLSL decompiler cannot read: the disassembler it falls back to was given a wrong address. Such programs are now disassembled. A program's DXBC container is checked before native code reads it, and one that is broken is written as a comment.
+
+*Export*
+
+- `--image_format Webp` (CLI) and **Webp** in **Options → Export options** (GUI) write Texture2D and Sprite images as lossless WebP, smaller than PNG with the same pixels. A model's textures are still written as PNG, since few FBX readers load WebP.
+- Texture2DArray assets are listed and exported: each slice as its own image, named `<name>_<index>` with the index counted from 0, in the image format chosen for Texture2D (with **Convert Texture2D** off, each slice's raw data as `.tex`). The GUI shows the first slice. Type options saved by an earlier version get Texture2DArray added, parsed and exported.
+- `--unpack_normal_maps` (CLI) and **Unpack normal maps** in **Options → Export options** (GUI) export Texture2D normal maps that Unity stores packed (DXT5nm or BC5, x and y only) as ordinary normal maps, with z rebuilt in blue and alpha opaque. Off by default.
 - A sprite whose alpha Unity keeps in a second texture (ETC1 split alpha) takes its alpha from it, so it exports transparent instead of opaque. `--no_alpha_mask` (CLI) or unticking **Apply sprite alpha masks** in **Options → Export options** (GUI) exports it as before. Other sprites are unchanged.
 - `--keep_sprite_size` (CLI) and **Keep original sprite sizes** in **Options → Export options** (GUI) export each sprite at the size of its own rect, with the transparent border Unity trimmed off when it packed the sprite put back. Off by default.
-- `--unpack_normal_maps` (CLI) and **Unpack normal maps** in **Options → Export options** (GUI) export Texture2D normal maps that Unity stores packed (DXT5nm or BC5, x and y only) as ordinary normal maps, with z rebuilt in blue and alpha opaque. Off by default.
-- Texture2DArray assets are listed and exported: each slice as its own image, named `<name>_<index>` with the index counted from 0, in the image format chosen for Texture2D (with **Convert Texture2D** off, each slice's raw data as `.tex`). The GUI shows the first slice. Type options saved by an earlier version get Texture2DArray added, parsed and exported.
-- `--image_format Webp` (CLI) and **Webp** in **Options → Export options** (GUI) write Texture2D and Sprite images as lossless WebP, smaller than PNG with the same pixels. A model's textures are still written as PNG, since few FBX readers load WebP.
+- `--export_type DumpJSON` (CLI) and **Export → Dump (JSON)** (GUI) write any asset's type-tree fields as JSON, the Dump export's content in JSON. `JSON` keeps writing the type tree only for MonoBehaviours. Objects of a file without type trees are written as `JSON` writes them.
+- `--raw_resource_data` (CLI) and **Raw: add resource data** in **Options → Export options** (GUI): a raw export also writes the data a Texture2D, AudioClip or VideoClip keeps in a `.resS` or `.resource` file, next to its `.dat` as `name.resS` or `name.resource`. Off by default; the `.dat` files are the same either way.
+- `--raw_byte_array` (CLI) and **Raw: MonoBehaviour bytes** in **Options → Export options** (GUI): a raw export also writes a MonoBehaviour's first field, when it is a byte array (a script that keeps a table or a blob as `byte[]`), next to its `.dat` as `name.bytes`. With a type tree the field must be an array of bytes; without one (common in IL2CPP games) the four bytes after the name are taken as its length when an array that long fits, so a script that starts with something else can come out as a few bytes of its data. Off by default; the `.dat` files are the same either way.
+- `--filename_format Name|Name_PathID|PathID` (CLI) and **File names** in **Options → Export options** (GUI) name files `name @PathID`, or by PathID alone.
+- CLI: `--exclude_names` and `--exclude_containers` leave out the assets that match, and `--path_ids` exports only the PathIDs given, matched exactly.
+- CLI: `--strip_prefix` takes a start off container folders with `--group_assets ByContainer`. `--extract` only unpacks bundles. `--max_export_tasks` (GUI: **Export tasks**) sets how many assets export at once.
+- CLI: `--types Font` exports fonts. Each type now follows its own export setting, as in the GUI; fonts used to follow GameObject's setting, which is off.
+
+*Fixes*
+
+- WebGL builds load again: every `.data` file (and `.data.gz` / `.data.br`) failed to open.
+- Assets inside a zip or APK export their textures, sounds and videos again, and split files (`.split0`, `.split1`...) in a folder of the zip are joined.
+- Loading no longer stops when a packed sprite names a sprite atlas that is not loaded: the sprite uses the atlas that packs it.
+- Type trees read Unity's one-byte `char`, so a Font's data and the fields after a char array read right (Dump and JSON). A class named `string` is read as the class it is.
+- MovieTexture placeholders from Unity 2019.3 on load instead of failing; they hold no movie, so nothing is exported for them.
+- UnityCN key for Punishing: Gray Raven Global/KR 4.8, at the end of the key list, so every other key keeps its index.
+- Models whose MeshRenderer or SkinnedMeshRenderer the built-in reader cannot read are read from the file's type tree when it has one, so they export with their meshes, materials and bones instead of failing to load or coming out empty ([#4](https://github.com/Razviar/assetstudio/issues/4), [#11](https://github.com/Razviar/assetstudio/issues/11)). Those files no longer need "Parse" unticked for renderers.
+- Meshes with line or point submeshes, or no index buffer, load and export without those faces instead of failing to load.
+- Skinned meshes that leave out the weight channel (one bone per vertex) export bound to their bones, and FBX export no longer fails when a bone has no node in the model.
+- Compressed meshes that keep 32-bit indices as raw bytes no longer come out with garbled triangles.
+- Model export no longer fails on one bad AnimationClip: that clip is left out with a warning. Clips are not converted at all when **Export animations** is off.
+- Tight-packed sprites are cut out by their whole mesh at once, so long thin triangles no longer leave holes in them.
+- Sprite exports keep the colour under fully transparent pixels, so `--drop_alpha` shows it for Sprites as it does for Texture2D; those pixels used to come out black.
+- A sprite whose atlas lacks its entry, its texture or its rect is cut from its own render data instead of giving no image.
+- An AudioClip that FMOD cannot convert to WAV (XMA on a PC, a damaged clip) is exported as its own data, such as `.fsb`, with a warning naming the clip. Before, nothing was written and nothing logged. A clip that fails no longer leaves FMOD open, which after a few failures stopped every later clip from converting. 8-bit clips, and clips FMOD decodes to floating point, are written as proper WAV files.
+- Shader export no longer crashes the program (exit code 139) on a DX11 program the HLSL decompiler cannot read: the disassembler it falls back to was given a wrong address. Such programs are now disassembled. A program's DXBC container is checked before native code reads it, and one that is broken is written as a comment.
+- Grouping by container: a `:` in a container no longer stops the export, and `..` or a rooted container no longer writes outside the output folder. A name too long for Windows is shortened the same way on every run, and a TextAsset with no extension anywhere is written as `.txt`.
 
 **2.6.2**
 
@@ -116,11 +129,11 @@ With the default export type (`Convert`):
 |---|---|
 | Texture2D, Sprite | PNG (default), JPEG, BMP, TGA or lossless WebP |
 | Texture2DArray | one image per slice, `<name>_0`, `<name>_1`..., in the Texture2D format |
-| AudioClip | WAV (through FMOD) |
+| AudioClip | WAV (through FMOD); a clip FMOD cannot convert, as its own data (such as `.fsb`) |
 | Mesh | OBJ |
 | GameObject, Animator | FBX, with its meshes, materials, textures and (optionally) animations |
 | AnimationClip | `.anim` |
-| Shader | `.shader` text, with decompiled DX11 programs |
+| Shader | `.shader` text, with decompiled DX11 programs (disassembled when the decompiler cannot read one) |
 | MonoBehaviour, Material | JSON |
 | TextAsset | `.txt` (the raw bytes) |
 | Font | TTF or OTF |
@@ -156,7 +169,7 @@ With the default export type (`Convert`):
 ### Shaders
 
 - A shader exports as ShaderLab text with its properties, passes and states, and its programs.
-- DX11 programs are decompiled to HLSL.
+- DX11 programs are decompiled to HLSL. A program the decompiler cannot read is disassembled instead. Each program's DXBC container is checked before native code reads it, and one that is broken is written as `// DXBC program not decoded: <reason>`.
 - Each sub program starts with its parameter listing (`ConstBuffer "$Globals" 2112`, `Matrix 1248 [unity_MatrixVP]`, `BindCB "$Globals" 0`, `SetTexture 0 [_MainTex] 2D 0`). Offsets are in bytes and a register is 16 bytes, so `cb0[78]` to `cb0[81]` is `unity_MatrixVP`.
 - Unity 6 player builds are supported (programs in `m_PlayerSubPrograms`, parameters in their own blob entries).
 
@@ -165,6 +178,14 @@ With the default export type (`Convert`):
 - MonoBehaviours export as JSON read through their type tree.
 - Some files carry no type trees (common in IL2CPP games). For those, give the folder of dummy DLLs with `--dummy_dlls` (CLI). The GUI asks for it with a "Select Assembly Folder" dialog the first time it needs one. Without them, the export logs a warning and writes only the object's name and script.
 - `[SerializeReference]` data is included (see the notes below).
+
+### GUI
+
+- **Options → Theme**: Light, Dark, or Follow Windows.
+- The Asset List search box takes a regex and matches the name, the container and the PathID. **Exclude** next to it hides what matches instead.
+- The Dump tab shows the type-tree text dump, or with **Options → Show dump as a tree** a tree of fields with their types and values, which names what each PPtr points to.
+- Scene Hierarchy's right-click menu lists an object's related assets, sets the check boxes (all, children, none), exports the checked objects split or merged, and expands or collapses the tree. **Exact name** makes its search match whole names instead of a regex.
+- Files and folders given to `AssetStudio.GUI.exe` on the command line are loaded at start.
 
 ### Performance
 

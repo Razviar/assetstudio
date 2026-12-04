@@ -18,23 +18,29 @@ AssetStudio reads Unity game files (bundles, serialized files, resource files) a
 AssetStudio/                    Core library: file formats and Unity class readers
 ├── Classes/                    One reader per Unity class (Texture2D.cs, Shader.cs, Mesh.cs, Renderer.cs, ...)
 ├── AssetsManager.cs            Loads files and folders, reads objects
-├── SerializedFile.cs           Serialized file header, type trees, object table, Unity version
+├── SerializedFile.cs           Serialized file header, type trees (in the file, or from 6000.5 kept outside it by hash), object table, Unity version
 ├── BundleFile.cs               Bundle decompression
 ├── TypeTreeHelper.cs           Reads an object through its type tree (JSON export, Dump, GUI preview)
+├── DumpNode.cs, DumpJson.cs    The Dump tab's tree view (no WinForms), and the DumpJSON export
 ├── GameManager.cs              GameType and the per-game settings behind --game
 └── Logger.cs, ILogger.cs       Logging
 
 AssetStudio.Utility/            Converters used by both programs
 ├── Texture2DConverter.cs       Texture decoding (every Unity format but ARGBFloat/RGBFloat)
 ├── Texture2DSwitchDeswizzler.cs
-├── ShaderConverter.cs          .shader text: ShaderLab, programs, parameter listing
+├── ShaderConverter.cs          .shader text: ShaderLab, programs, parameter listing; DxbcContainer checks a program before native code
 ├── MonoBehaviourConverter.cs   Type trees for MonoBehaviours from dummy DLLs
 ├── ModelConverter.cs           GameObject/Animator to the FBX exporter
+├── SpriteHelper.cs             Cuts a sprite from its texture (rect, or its mesh for tight and diced sprites)
+├── ExportPaths.cs              Output names: one reservation per path, --filename_format, container folders
+├── RawExport.cs                Raw export's extras (--raw_resource_data, --raw_byte_array)
+├── TextSearch.cs               The GUI's search rules (Exclude, exact name), kept out of the window to test
 └── AudioClipConverter.cs       Audio through FMOD
 
 AssetStudio.CLI/                Program.cs (Run, exit codes), Components/CommandLine.cs (options), Studio.cs, Exporter.cs
 AssetStudio.GUI/                MainForm.cs (window, asset list), Studio.cs (export), AssetBrowser.cs (AssetMap browser),
-                                Theming/ (light and dark palettes, owner-drawn lists, tabs, preview, menus)
+                                Theming/ (light and dark palettes, owner-drawn lists, tabs, preview, menus),
+                                Components/DumpTree.cs (the Dump tab as a tree)
 AssetStudio.FBXWrapper/         Managed side of FBX export
 AssetStudio.FBXNative/          Native FBX library (C++); prebuilt copies are in AssetStudio.GUI/Libraries
 AssetStudio.PInvoke/            Native DLL loading
