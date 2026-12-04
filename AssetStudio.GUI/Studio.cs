@@ -627,14 +627,12 @@ namespace AssetStudio.GUI
                     }
                 });
 
-                var statusText = exportedCount == 0 ? "Nothing exported." : $"Finished exporting {exportedCount} assets.";
-
-                if (toExportCount > exportedCount)
-                {
-                    statusText += $" {toExportCount - exportedCount} assets skipped (not extractable or files already exist)";
-                }
+                var skips = ExportPaths.SkipCounts;
+                var statusText = ExportPaths.Summary(toExportCount, exportedCount, skips.SameName, skips.Existing,
+                    "Options > Allow duplicates exports them as \"name (n)\"", "Options > Overwrite existing files replaces those files");
 
                 StatusStripUpdate(statusText);
+                Logger.Info(statusText);
 
                 if (openAfterExport && exportedCount > 0)
                 {

@@ -39,6 +39,8 @@ namespace AssetStudio.CLI
                 optionsBinder.Key,
                 optionsBinder.AIFile,
                 optionsBinder.DummyDllFolder,
+                optionsBinder.AllowDuplicates,
+                optionsBinder.Overwrite,
                 optionsBinder.Input,
                 optionsBinder.Output
             };
@@ -67,6 +69,8 @@ namespace AssetStudio.CLI
         public byte Key { get; set; }
         public FileInfo AIFile { get; set; }
         public DirectoryInfo DummyDllFolder { get; set; }
+        public bool AllowDuplicates { get; set; }
+        public bool Overwrite { get; set; }
         public FileInfo Input { get; set; }
         public DirectoryInfo Output { get; set; }
     }
@@ -90,6 +94,8 @@ namespace AssetStudio.CLI
         public readonly Option<byte> Key;
         public readonly Option<FileInfo> AIFile;
         public readonly Option<DirectoryInfo> DummyDllFolder;
+        public readonly Option<bool> AllowDuplicates;
+        public readonly Option<bool> Overwrite;
         public readonly Argument<FileInfo> Input;
         public readonly Argument<DirectoryInfo> Output;
 
@@ -113,6 +119,8 @@ namespace AssetStudio.CLI
             ImageFormat = new Option<ImageFormat>("--image_format", "Specify texture export format for Texture2D and Sprite assets (Png, Jpeg, Bmp, Tga).");
             AIFile = new Option<FileInfo>("--ai_file", "Specify asset_index json file path (to recover GI containers).").LegalFilePathsOnly();
             DummyDllFolder = new Option<DirectoryInfo>("--dummy_dlls", "Specify DummyDll path.").LegalFilePathsOnly();
+            AllowDuplicates = new Option<bool>("--allow_duplicates", "Export assets that share a name as \"name (n)\" instead of skipping them (also the allowDuplicates setting in the config).");
+            Overwrite = new Option<bool>("--overwrite", "Replace files an earlier export left in the output folder instead of skipping those assets. Assets of this run never replace one another.");
             Input = new Argument<FileInfo>("input_path", "Input file/folder.").LegalFilePathsOnly();
             Output = new Argument<DirectoryInfo>("output_path", "Output folder.").LegalFilePathsOnly();
 
@@ -285,6 +293,8 @@ namespace AssetStudio.CLI
             Key = bindingContext.ParseResult.GetValueForOption(Key),
             AIFile = bindingContext.ParseResult.GetValueForOption(AIFile),
             DummyDllFolder = bindingContext.ParseResult.GetValueForOption(DummyDllFolder),
+            AllowDuplicates = bindingContext.ParseResult.GetValueForOption(AllowDuplicates),
+            Overwrite = bindingContext.ParseResult.GetValueForOption(Overwrite),
             Input = bindingContext.ParseResult.GetValueForArgument(Input),
             Output = bindingContext.ParseResult.GetValueForArgument(Output)
         };
