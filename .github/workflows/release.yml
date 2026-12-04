@@ -191,7 +191,7 @@ jobs:
 
                       ### Features
                       - Extract and export Unity assets (textures, meshes, audio, etc.)
-                      - Multiple export formats for textures (PNG, JPEG, BMP, TGA)
+                      - Multiple export formats for textures (PNG, JPEG, BMP, TGA, lossless WebP)
                       - FBX export for 3D models
                       - Type-tree dumps of any asset, as text or JSON
                       - Asset filtering and batch processing
