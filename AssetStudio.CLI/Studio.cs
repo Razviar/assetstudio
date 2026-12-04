@@ -33,6 +33,8 @@ namespace AssetStudio.CLI
         public static bool OverwriteExisting = false;
         // From --drop_alpha: see ImageExtensions.WriteToStream
         public static bool DropAlpha = false;
+        // From --raw_resource_data: see RawExport.WriteResourceData
+        public static bool RawResourceData = false;
         // From --filename_format: see ExportPaths.FileName
         public static FileNameFormat FileNameFormat = FileNameFormat.Name;
         // From --strip_prefix: see ExportPaths.StripPrefix

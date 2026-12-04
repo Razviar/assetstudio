@@ -292,7 +292,26 @@ namespace AssetStudio.GUI
             if (!TryExportFile(exportPath, item, ".dat", out var exportFullPath))
                 return false;
             File.WriteAllBytes(exportFullPath, item.Asset.GetRawData());
+            if (Properties.Settings.Default.rawResourceData)
+            {
+                WriteRawResourceData(item, exportFullPath);
+            }
             return true;
+        }
+
+        // The rawResourceData setting ("Raw: add resource data" in Export options): the bytes a Texture2D, AudioClip
+        // or VideoClip keeps in a .resS or .resource file, next to its .dat. The .dat is written either way: a
+        // resource file that cannot be read is a warning.
+        private static void WriteRawResourceData(AssetItem item, string rawPath)
+        {
+            try
+            {
+                RawExport.WriteResourceData(item.Asset, rawPath);
+            }
+            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+            {
+                Logger.Warning($"{item.TypeString} \"{item.Text}\": its resource data was not written: {e.Message}");
+            }
         }
 
         // The fileNameFormat setting ("File names" in Export options), Name when it holds no FileNameFormat
