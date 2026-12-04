@@ -6,7 +6,7 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 
 ## What's new
 
-**Next release** (on `main`)
+**2.6.1**
 
 - Sprites with an empty texture rect, such as diced sprites, are drawn from their mesh. Before, they were skipped with a warning, and the GUI preview showed nothing ([#1](https://github.com/Razviar/assetstudio/issues/1)).
 
