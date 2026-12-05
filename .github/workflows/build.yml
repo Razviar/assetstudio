@@ -54,16 +54,20 @@ jobs:
       - name: Run tests
         run: dotnet test AssetStudio.Tests/AssetStudio.Tests.csproj -c Release
 
+      # Builds of main only, kept 3 days: artifacts count against the account's Actions storage, and
+      # 74 runs over 2026-12-03/04 (pushes and PRs, two builds each) left 2 GB. Releases are the signed zips.
       - name: Upload .NET 8 Artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: AssetStudio-net8.0-${{ github.sha }}
           path: AssetStudio.GUI/bin/Release/net8.0-windows/
-          retention-days: 14
+          retention-days: 3
 
       - name: Upload .NET 10 Artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: AssetStudio-net10.0-${{ github.sha }}
           path: AssetStudio.GUI/bin/Release/net10.0-windows/
-          retention-days: 14
+          retention-days: 3
