@@ -6,6 +6,12 @@ A Unity asset extraction tool for Unity 2.x through Unity 6, with a GUI for brow
 
 ## What's new
 
+**2.7.1**
+
+- **Options → Specify UnityCN Key** picks a key again ([#40](https://github.com/Razviar/assetstudio/issues/40)). A key was chosen by double-clicking its row header, which the 2.7.0 theme hides, so no key could be chosen and a double-click on a key started editing it. Now a double-click anywhere on a key's row picks it, and so does the new **Use key** button. F2 or typing still edits a cell, and the empty last row is still for adding a key.
+- A key typed in that list with a character that is not a hex digit is left out with a warning, as a key of the wrong length is, instead of showing an error.
+- **Misc. → Asset Browser**: a click selects the whole row, so **Load Selected** and **Export Selected** act on the rows clicked. With the row headers hidden since 2.7.0, a click selected only one cell.
+
 **2.7.0**
 
 Many of these changes are ported from [AssetStudioMod](https://github.com/aelurum/AssetStudioMod) (aelurum, MIT).
