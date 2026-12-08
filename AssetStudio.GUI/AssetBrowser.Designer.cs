@@ -124,6 +124,7 @@ namespace AssetStudio.GUI
             assetDataGridView.Name = "assetDataGridView";
             assetDataGridView.ReadOnly = true;
             assetDataGridView.RowTemplate.Height = 25;
+            assetDataGridView.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             assetDataGridView.Size = new System.Drawing.Size(518, 263);
             assetDataGridView.TabIndex = 2;
             assetDataGridView.VirtualMode = true;

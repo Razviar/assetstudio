@@ -146,7 +146,17 @@ namespace AssetStudio
 
             public bool Validate()
             {
-                var bytes = Convert.FromHexString(Key);
+                byte[] bytes;
+                try
+                {
+                    bytes = Convert.FromHexString(Key ?? "");
+                }
+                catch (FormatException)
+                {
+                    // A key typed in the GUI's key list with a letter past F or an odd length: skipped like a short key, not a crash
+                    Logger.Warning($"[UnityCN] {this} has invalid key, it should be 32 hex digits, skipping...");
+                    return false;
+                }
                 if (bytes.Length != 0x10)
                 {
                     Logger.Warning($"[UnityCN] {this} has invalid key, size should be 16 bytes, skipping...");
